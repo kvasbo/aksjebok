@@ -41,9 +41,8 @@ Eller fra en klone av repoet:
 ./web.sh              # bygg og start webgrensesnittet, og åpne nettleseren
 ```
 
-`web.sh` bruker `data/aksjebok.json` (eller `$AKSJEBOK_FIL`), eller filen du gir som argument.
-Porten er 8080, eller `PORT=9000 ./web.sh`. Mappen `data/` er utelatt fra git, så en ekte
-aksjeeierbok med personopplysninger ikke havner i repoet ved et uhell.
+Porten er 8080, eller `PORT=9000 ./web.sh`. Hvilken fil som brukes, står under
+[Hvilken fil brukes](#hvilken-fil-brukes).
 
 ## Kom i gang
 
@@ -69,9 +68,19 @@ aksjebok melding ola         # melding til aksjeeieren etter § 4-10
 aksjebok valider
 ```
 
-Filen er `aksjebok.json` i gjeldende mappe, eller den du oppgir med `-f fil.json` (før kommandoen)
-eller miljøvariabelen `AKSJEBOK_FIL`. `aksjebok hjelp` lister alle kommandoer, og
-`aksjebok <kommando> -h` viser flaggene.
+`aksjebok hjelp` lister alle kommandoer, og `aksjebok <kommando> -h` viser flaggene.
+
+### Hvilken fil brukes
+
+Programmet og `web.sh` har ulik standard:
+
+| | Standard uten noe oppgitt | Overstyres med |
+|---|---|---|
+| `aksjebok` | `aksjebok.json` i mappen du står i | `-f fil.json` (før kommandoen) eller `AKSJEBOK_FIL` |
+| `./web.sh` | `data/aksjebok.json` i repoet, uansett hvor du står | argument (`./web.sh fil.json`) eller `AKSJEBOK_FIL` |
+
+Relative stier regnes alltid fra mappen du står i. Mappen `data/` er utelatt fra git, så en
+ekte aksjeeierbok med personopplysninger ikke havner i repoet ved et uhell.
 
 `eksempel/aksjebok.json` er en komplett bok med stiftelse, fondsemisjon, splitt, pant,
 overdragelse, emisjon og erverv av egne aksjer. Alle navn og numre i eksemplene er oppdiktet.
