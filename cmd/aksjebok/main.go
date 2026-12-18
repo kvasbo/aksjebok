@@ -3,6 +3,7 @@
 package main
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"flag"
@@ -15,6 +16,7 @@ import (
 
 	"github.com/kvasbo/aksjebok/bok"
 	"github.com/kvasbo/aksjebok/orgbrain"
+	"github.com/kvasbo/aksjebok/utskrift"
 )
 
 const bruk = `aksjebok – aksjeeierbok for aksjeselskaper (aksjeloven kap. 4 II)
@@ -47,12 +49,13 @@ Transaksjoner (alle tar --dato, standard i dag, og --merknad)
 
 Utskrift og kontroll
   vis            Aksjeeierboken (--per DATO, --offentlig, --json)
-  historikk      Transaksjonslogg (--aksjeeier ID)
-  melding ID     Melding til aksjeeier etter § 4-10
+  historikk      Transaksjonslogg (--aksjeeier ID, --csv)
+  melding ID     Melding til aksjeeier etter § 4-10 (--pdf FIL.pdf)
   valider        Kontroller boken mot loven
 
 Import og eksport
-  eksport        Skriv boken som JSON (-o fil, --oversikt for utregnet beholdning)
+  eksport        Skriv boken som JSON (-o fil, --oversikt for utregnet beholdning),
+                 eller aksjeeierboken som --format pdf|csv (--per, --offentlig)
   import FIL     Les og kontroller en JSON-bok og gjør den til gjeldende (--erstatt)
   import-orgbrain FILER
                  Import fra Orgbrain: hendelseslogg (.xlsx), og eventuelt eierliste,
@@ -867,12 +870,16 @@ func skrivJSON(w io.Writer, v any) error {
 func (k *kontekst) historikk(args []string) error {
 	fs := nyeFlagg("historikk", false)
 	eier := fs.String("aksjeeier", "", "bare transaksjoner som berører denne aksjeeieren")
+	somCSV := fs.Bool("csv", false, "skriv hele historikken som CSV (semikolon, for Excel)")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
 	b, err := k.les()
 	if err != nil {
 		return err
+	}
+	if *somCSV {
+		return utskrift.HistorikkCSV(k.ut, b)
 	}
 	b.SkrivHistorikk(k.ut, *eier)
 	return nil
@@ -882,8 +889,9 @@ func (k *kontekst) melding(args []string) error {
 	fs := nyeFlagg("melding", false)
 	per := fs.datoVerdi("per", "beholdning per dato (standard meldingens dato)")
 	dato := fs.datoVerdi("dato", "meldingens dato (standard i dag)")
+	pdfFil := fs.String("pdf", "", "skriv meldingen som PDF til denne filen")
 	if len(args) == 0 {
-		return errors.New("bruk: aksjebok melding ID [--per DATO]")
+		return errors.New("bruk: aksjebok melding ID [--per DATO] [--dato DATO] [--pdf FIL.pdf]")
 	}
 	id := args[0]
 	if err := fs.Parse(args[1:]); err != nil {
@@ -903,7 +911,30 @@ func (k *kontekst) melding(args []string) error {
 	if err != nil {
 		return err
 	}
+	if *pdfFil != "" {
+		a, _ := b.Eier(id)
+		return skrivFil(k, *pdfFil, func(w io.Writer) error {
+			return utskrift.MeldingPDF(w, "Melding til "+a.Navn+" om innføring i aksjeeierboken", m)
+		})
+	}
 	fmt.Fprint(k.ut, m)
+	return nil
+}
+
+// skrivFil lager filen atomisk og sier fra hvor den ble lagret.
+func skrivFil(k *kontekst, sti string, lag func(io.Writer) error) error {
+	var buf bytes.Buffer
+	if err := lag(&buf); err != nil {
+		return err
+	}
+	tmp := sti + ".tmp"
+	if err := os.WriteFile(tmp, buf.Bytes(), 0o644); err != nil {
+		return err
+	}
+	if err := os.Rename(tmp, sti); err != nil {
+		return err
+	}
+	fmt.Fprintf(k.ut, "Skrev %s\n", sti)
 	return nil
 }
 
@@ -951,12 +982,40 @@ func (k *kontekst) eksport(args []string) error {
 	oversikt := fs.Bool("oversikt", false, "eksporter utregnet aksjeeierbok (beholdninger) i stedet for hele loggen")
 	per := fs.datoVerdi("per", "dato for --oversikt")
 	offentlig := fs.Bool("offentlig", false, "utelat digital adresse (§ 4-6)")
+	format := fs.String("format", "json", "json, pdf eller csv (pdf og csv er aksjeeierboken per --per)")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
 	b, err := k.les()
 	if err != nil {
 		return err
+	}
+	switch *format {
+	case "json":
+	case "pdf", "csv":
+		o, err := b.Oversikt(*per, *offentlig)
+		if err != nil {
+			return err
+		}
+		if *format == "csv" && *utfil == "" {
+			return utskrift.AksjeeierbokCSV(k.ut, o)
+		}
+		sti := *utfil
+		if sti == "" {
+			navn := b.Selskap.Orgnr
+			if navn == "" {
+				navn = "selskap"
+			}
+			sti = fmt.Sprintf("aksjebok-%s-%s.%s", navn, o.Per, *format)
+		}
+		return skrivFil(k, sti, func(w io.Writer) error {
+			if *format == "csv" {
+				return utskrift.AksjeeierbokCSV(w, o)
+			}
+			return utskrift.AksjeeierbokPDF(w, o, bok.IDag())
+		})
+	default:
+		return fmt.Errorf("ukjent format %q (json, pdf eller csv)", *format)
 	}
 	w := k.ut
 	if *utfil != "" {

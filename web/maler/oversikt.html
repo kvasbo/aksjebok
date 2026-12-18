@@ -74,6 +74,8 @@
 
 <p class="handlinger">
   <a class="knapp" href="/ny">Ny transaksjon</a>
-  <a href="/eksport/oversikt?per={{.Data.Per}}{{if .Data.Offentlig}}&amp;offentlig=1{{end}}">Last ned som JSON</a>
+  <a class="knapp sekundaer" href="/eksport/pdf?per={{.Data.Per}}{{if .Data.Offentlig}}&amp;offentlig=1{{end}}">Last ned PDF</a>
+  <a href="/eksport/csv?per={{.Data.Per}}{{if .Data.Offentlig}}&amp;offentlig=1{{end}}">CSV</a>
+  <a href="/eksport/oversikt?per={{.Data.Per}}{{if .Data.Offentlig}}&amp;offentlig=1{{end}}">JSON</a>
 </p>
 {{end}}

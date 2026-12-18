@@ -6,10 +6,14 @@
   <ul class="lenkeliste">
     <li><a href="/eksport">Hele aksjeboken (JSON)</a> – selskap, aksjeeierregister og alle transaksjoner. Kan importeres igjen.</li>
     <li><a href="/eksport?offentlig=1">Hele aksjeboken uten digitale adresser</a> (§ 4-6)</li>
-    <li><a href="/eksport/oversikt">Aksjeeierboken per i dag (JSON)</a> – utregnede beholdninger, andeler og pant</li>
+    <li>Aksjeeierboken per i dag: <a href="/eksport/pdf">PDF</a> · <a href="/eksport/csv">CSV</a> · <a href="/eksport/oversikt">JSON</a> – beholdninger, andeler og pant.
+      Offentlig versjon uten e-post (§ 4-6): <a href="/eksport/pdf?offentlig=1">PDF</a> · <a href="/eksport/csv?offentlig=1">CSV</a></li>
+    <li><a href="/eksport/historikk.csv">Transaksjonshistorikken (CSV)</a></li>
   </ul>
-  <form method="get" action="/eksport/oversikt" class="linjeskjema">
+  <form method="get" action="/eksport/fil" class="linjeskjema">
     <label>Aksjeeierboken per <input type="date" name="per" required></label>
+    <label>Format <select name="format"><option value="pdf">PDF</option><option value="csv">CSV</option><option value="json">JSON</option></select></label>
+    <label class="kryss"><input type="checkbox" name="offentlig" value="1"> Uten e-post</label>
     <button type="submit">Last ned</button>
   </form>
 </section>

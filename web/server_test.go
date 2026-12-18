@@ -131,6 +131,26 @@ func TestFlyt(t *testing.T) {
 	}
 	forvent(t, k.get("/ny/finnesikke"), http.StatusNotFound)
 
+	// PDF og CSV.
+	for sti, ventet := range map[string]string{
+		"/eksport/pdf": "application/pdf",
+		"/eksport/pdf?per=2026-02-01&offentlig=1": "application/pdf",
+		"/eksport/csv":                           "text/csv; charset=utf-8",
+		"/eksport/fil?format=csv&per=2026-02-01": "text/csv; charset=utf-8",
+		"/eksport/historikk.csv":                 "text/csv; charset=utf-8",
+		"/melding/kari/pdf":                      "application/pdf",
+	} {
+		w := k.get(sti)
+		if w.Code != http.StatusOK || w.Header().Get("Content-Type") != ventet {
+			t.Errorf("%s: %d %s", sti, w.Code, w.Header().Get("Content-Type"))
+		}
+		if !strings.Contains(w.Header().Get("Content-Disposition"), "aksjebok-999999999") {
+			t.Errorf("%s: filnavn %s", sti, w.Header().Get("Content-Disposition"))
+		}
+	}
+	forvent(t, k.get("/eksport/pdf?per=i-går"), http.StatusBadRequest)
+	forvent(t, k.get("/melding/finnesikke/pdf"), http.StatusNotFound)
+
 	// Eksport gir en gyldig bok som kan leses inn igjen.
 	w = k.get("/eksport")
 	forvent(t, w, http.StatusOK)

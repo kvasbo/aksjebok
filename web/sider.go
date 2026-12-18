@@ -413,11 +413,33 @@ func (s *Server) txLagre(w http.ResponseWriter, r *http.Request, b *bok.Aksjebok
 // ---------------------------------------------------------------------------
 
 func filnavn(b *bok.Aksjebok, del string, dato bok.Dato) string {
+	return filnavnMed(b, del, dato, "json")
+}
+
+func filnavnMed(b *bok.Aksjebok, del string, dato bok.Dato, ending string) string {
 	n := b.Selskap.Orgnr
 	if n == "" {
-		n = "aksjebok"
+		n = slug(b.Selskap.Navn)
 	}
-	return fmt.Sprintf("aksjebok-%s%s-%s.json", n, del, dato.String())
+	return fmt.Sprintf("aksjebok-%s%s-%s.%s", n, del, dato.String(), ending)
+}
+
+// slug gjør et navn om til noe som passer i et filnavn.
+func slug(navn string) string {
+	r := strings.NewReplacer("æ", "ae", "ø", "o", "å", "a")
+	var b strings.Builder
+	for _, c := range r.Replace(strings.ToLower(navn)) {
+		switch {
+		case c >= 'a' && c <= 'z', c >= '0' && c <= '9':
+			b.WriteRune(c)
+		case b.Len() > 0 && !strings.HasSuffix(b.String(), "-"):
+			b.WriteByte('-')
+		}
+	}
+	if s := strings.Trim(b.String(), "-"); s != "" {
+		return s
+	}
+	return "selskap"
 }
 
 func (s *Server) eksport(w http.ResponseWriter, r *http.Request, b *bok.Aksjebok) {

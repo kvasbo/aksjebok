@@ -101,6 +101,24 @@ Fritar vedtektene fra samtykke eller forkjøpsrett, angi det ved stiftelsen
 Erververen må stå i aksjeeierregisteret før overdragelsen føres (`aksjeeier legg-til`).
 `aksjebok angre --ja` fjerner siste transaksjon om noe er ført feil.
 
+### PDF og CSV
+
+Aksjeeierboken kan lastes ned som PDF (A4 liggende, med pant, fullmakter og anmerkninger) og som
+CSV, per en hvilken som helst dato og eventuelt uten e-postadresser (§ 4-6). Historikken kan tas
+ut som CSV, og meldingen til en aksjeeier (§ 4-10) som PDF. CSV-filene har semikolon som
+skilletegn, desimalkomma og UTF-8 med BOM, så de åpnes riktig i norsk Excel og Numbers.
+
+```sh
+aksjebok eksport --format pdf                        # aksjebok-<orgnr>-<dato>.pdf
+aksjebok eksport --format pdf --per 2025-12-31 --offentlig -o aksjeeierbok-2025.pdf
+aksjebok eksport --format csv > aksjeeierbok.csv
+aksjebok historikk --csv > historikk.csv
+aksjebok melding ola --pdf melding-ola.pdf
+```
+
+I webgrensesnittet ligger knappene nederst på oversikten (de følger valgt dato og «offentlig»),
+under «Import og eksport», på historikksiden og på meldingssiden.
+
 ### Import fra Orgbrain
 
 Eksporter hendelsene fra Orgbrain som `.xlsx`, gjerne sammen med eierlisten, øyeblikksbildet og
@@ -153,10 +171,10 @@ aksjebok -f selskap.json import-orgbrain hendelser.xlsx eiere.xlsx øyeblikksbil
 | `tx FIL` | Før transaksjoner fra JSON (alle eller ingen) | |
 | `angre --ja` | Fjern siste transaksjon | |
 | `vis` | Aksjeeierboken | `--per --offentlig --json` |
-| `historikk` | Transaksjonslogg | `--aksjeeier` |
-| `melding ID` | Melding etter § 4-10 | `--per --dato` |
+| `historikk` | Transaksjonslogg | `--aksjeeier --csv` |
+| `melding ID` | Melding etter § 4-10 | `--per --dato --pdf fil.pdf` |
 | `valider` | Kontroll mot loven (avslutter med feilkode ved feil) | `--dato --json` |
-| `eksport` | Hele boken som JSON | `-o fil --oversikt --per --offentlig` |
+| `eksport` | Hele boken som JSON, eller aksjeeierboken som PDF/CSV | `-o fil --format json\|pdf\|csv --oversikt --per --offentlig` |
 | `import FIL` | Les, kontroller og ta i bruk en bok (JSON) | `--erstatt` |
 | `import-orgbrain FILER` | Import fra Orgbrain (.xlsx) | `--navn --orgnr --palydende --samtykke --forkjopsrett --uten-samtykke --uten-forkjopsrett --uten-pant --erstatt` |
 | `web` | Webgrensesnitt | `--adresse` (standard 127.0.0.1:8080), miljøvariabel `AKSJEBOK_PASSORD` |

@@ -197,7 +197,7 @@ func adresse(a Aksjeeier) string {
 
 // SkrivTekst skriver oversikten som lesbar tekst.
 func (o *Oversikt) SkrivTekst(w io.Writer) {
-	fmt.Fprintf(w, "AKSJEEIERBOK for %s (org.nr. %s)\n", o.Selskap.Navn, o.Selskap.Orgnr)
+	fmt.Fprintf(w, "AKSJEEIERBOK for %s%s\n", o.Selskap.Navn, medOrgnr(o.Selskap.Orgnr, " (org.nr. %s)"))
 	fmt.Fprintf(w, "Per %s\n\n", o.Per.Norsk())
 	fmt.Fprintf(w, "Aksjekapital:  %s kr\n", o.Aksjekapital.Visning())
 	fmt.Fprintf(w, "Pålydende:     %s kr\n", o.Palydende.Visning())
@@ -298,7 +298,7 @@ func (b *Aksjebok) Melding(id string, per, utstedt Dato) (string, error) {
 	}
 	var sb strings.Builder
 	fmt.Fprintf(&sb, "MELDING OM INNFØRING I AKSJEEIERBOKEN\n(aksjeloven § 4-10)\n\n")
-	fmt.Fprintf(&sb, "Selskap:   %s, org.nr. %s\n", b.Selskap.Navn, b.Selskap.Orgnr)
+	fmt.Fprintf(&sb, "Selskap:   %s%s\n", b.Selskap.Navn, medOrgnr(b.Selskap.Orgnr, ", org.nr. %s"))
 	fmt.Fprintf(&sb, "Dato:      %s\n\n", utstedt.Norsk())
 	fmt.Fprintf(&sb, "Aksjeeier: %s", a.Navn)
 	if idt := identitet(a); idt != "" {
@@ -452,3 +452,22 @@ func (b *Aksjebok) SkrivHistorikk(w io.Writer, eier string) {
 func prosent(p float64) string {
 	return strings.Replace(fmt.Sprintf("%.2f %%", p), ".", ",", 1)
 }
+
+func medOrgnr(orgnr, format string) string {
+	if orgnr == "" {
+		return ""
+	}
+	return fmt.Sprintf(format, orgnr)
+}
+
+// Identitet gir fødselsdato eller organisasjonsnummer slik det vises i boken.
+func Identitet(a Aksjeeier) string { return identitet(a) }
+
+// Prosent formaterer en prosentandel med norsk desimalkomma.
+func Prosent(p float64) string { return prosent(p) }
+
+// Adresse gir aksjeeierens adresser samlet, slik de vises i boken.
+func Adresse(a Aksjeeier) string { return adresse(a) }
+
+// Tusenskille formaterer et heltall med mellomrom som tusenskille.
+func Tusenskille(n int64) string { return tusenskille(n) }

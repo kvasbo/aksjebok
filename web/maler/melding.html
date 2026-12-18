@@ -7,6 +7,7 @@
     <button type="submit">Oppdater</button>
   </form>
 </div>
-<p class="dempet skjul-utskrift">Selskapet skal gi aksjeeieren melding når hun eller han innføres i aksjeeierboken, og når innføringen endres (aksjeloven § 4-10). Skriv ut med Ctrl+P / Cmd+P, eller kopier teksten.</p>
-{{if .Data.Tekst}}<pre class="brev">{{.Data.Tekst}}</pre>{{end}}
+<p class="dempet skjul-utskrift">Selskapet skal gi aksjeeieren melding når hun eller han innføres i aksjeeierboken, og når innføringen endres (aksjeloven § 4-10). Last ned som PDF, skriv ut med Ctrl+P / Cmd+P, eller kopier teksten.</p>
+{{if .Data.Tekst}}<p class="handlinger skjul-utskrift"><a class="knapp sekundaer" href="/melding/{{.Data.ID}}/pdf?per={{iso .Data.Per}}&amp;dato={{iso .Data.Dato}}">Last ned PDF</a></p>
+<pre class="brev">{{.Data.Tekst}}</pre>{{end}}
 {{end}}
