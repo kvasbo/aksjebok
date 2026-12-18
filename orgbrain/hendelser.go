@@ -1,5 +1,5 @@
-// Package hendelser leser hendelseslogger (xlsx) eksportert fra andre
-// aksjeboksystemer og bygger en aksjebok av dem. Hver hendelse føres som
+// Package orgbrain leser eksportfiler (xlsx) fra Orgbrain og bygger en
+// aksjebok av hendelsesloggen. Hver hendelse føres som
 // en transaksjon og kontrolleres på vanlig måte; bryter én en regel,
 // avvises hele innlesingen.
 //
@@ -7,7 +7,7 @@
 // Dato, Hendelsesreferanse, Aksjeklasse, Antall, Pris, Aksjenummer og
 // kjøper- og selgerfelt (navn, investorid, e-post, adresse, postnr,
 // poststed, land). Støttede hendelsestyper er Stiftelse og Kjøp/salg.
-package hendelser
+package orgbrain
 
 import (
 	"fmt"
@@ -215,7 +215,7 @@ func fraRader(rader [][]string, v Valg) (*Resultat, error) {
 	}
 	if antattStatus {
 		res.Merknader = append(res.Merknader, fmt.Sprintf(
-			"Kildefilen sier ikke noe om samtykke og forkjøpsrett. Overdragelsene er ført med samtykke %q og forkjøpsrett %q etter valgene ved innlesingen, og har en merknad om det.",
+			"Orgbrain-eksporten sier ikke noe om samtykke og forkjøpsrett. Overdragelsene er ført med samtykke %q og forkjøpsrett %q etter valgene ved importen, og har en merknad om det.",
 			v.Samtykke, v.Forkjopsrett))
 	}
 	res.Merknader = append(res.Merknader,
@@ -231,7 +231,7 @@ func stiftelse(hs []hendelse, v Valg, res *Resultat) (bok.Transaksjon, error) {
 		}
 		pal = hs[0].pris
 		res.Merknader = append(res.Merknader, fmt.Sprintf(
-			"Pålydende er satt til prisen i stiftelsen, %s kr. Kildefilen oppgir ikke pålydende; kontroller mot vedtektene.", pal.Visning()))
+			"Pålydende er satt til prisen i stiftelsen, %s kr. Orgbrain-eksporten oppgir ikke pålydende; kontroller mot vedtektene.", pal.Visning()))
 	}
 	var tg []bok.Tegning
 	var neste int64 = 1
@@ -281,7 +281,7 @@ func overdragelse(b *bok.Aksjebok, h hendelse, v Valg) (bok.Transaksjon, bool, e
 	var antatt []string
 	if st.Vedtekter.KreverSamtykke() && h.kjoperEier != bok.SelskapetID {
 		if v.Samtykke == "" {
-			return bok.Transaksjon{}, false, fmt.Errorf("vedtektene krever samtykke (§ 4-15), og kildefilen sier ikke noe om det; oppgi status for samtykke, eller at vedtektene ikke krever det")
+			return bok.Transaksjon{}, false, fmt.Errorf("vedtektene krever samtykke (§ 4-15), og Orgbrain-eksporten sier ikke noe om det; oppgi status for samtykke, eller at vedtektene ikke krever det")
 		}
 		o.Samtykke = &bok.Samtykke{Status: v.Samtykke}
 		if v.Samtykke == bok.SamtykkeGitt {
@@ -291,20 +291,20 @@ func overdragelse(b *bok.Aksjebok, h hendelse, v Valg) (bok.Transaksjon, bool, e
 	}
 	if st.Vedtekter.HarForkjopsrett() && st.AndreAksjeeiere(h.selgerEier) {
 		if v.Forkjopsrett == "" {
-			return bok.Transaksjon{}, false, fmt.Errorf("aksjeeierne har forkjøpsrett (§ 4-19), og kildefilen sier ikke noe om den; oppgi hvordan den er avklart, eller at vedtektene ikke har forkjøpsrett")
+			return bok.Transaksjon{}, false, fmt.Errorf("aksjeeierne har forkjøpsrett (§ 4-19), og Orgbrain-eksporten sier ikke noe om den; oppgi hvordan den er avklart, eller at vedtektene ikke har forkjøpsrett")
 		}
 		o.Forkjopsrett = &bok.Forkjopsrett{Status: v.Forkjopsrett}
 		antatt = append(antatt, "forkjøpsrett")
 	}
 	tillegg := ""
 	if len(antatt) > 0 {
-		tillegg = "Status for " + strings.Join(antatt, " og ") + " er satt ved innlesingen, ikke hentet fra kilden."
+		tillegg = "Status for " + strings.Join(antatt, " og ") + " er satt ved importen, ikke hentet fra Orgbrain."
 	}
 	return bok.Transaksjon{Type: bok.TOverdragelse, Dato: h.dato, Merknad: merknad(h, tillegg), Overdragelse: o}, len(antatt) > 0, nil
 }
 
 func merknad(h hendelse, tillegg string) string {
-	m := "Innlest fra hendelseslogg"
+	m := "Importert fra Orgbrain"
 	if h.ref != "" {
 		m += ", hendelse " + h.ref
 	}

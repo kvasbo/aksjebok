@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"github.com/kvasbo/aksjebok/bok"
+	"github.com/kvasbo/aksjebok/orgbrain"
 )
 
 var malfunksjoner = template.FuncMap{
@@ -465,6 +466,77 @@ func (s *Server) importSkjema(w http.ResponseWriter, r *http.Request) {
 	}
 	d.Data = s.finnes()
 	s.vis(w, "import", d)
+}
+
+func (s *Server) importOrgbrain(w http.ResponseWriter, r *http.Request) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	r.Body = http.MaxBytesReader(w, r.Body, 40<<20)
+	if err := r.ParseMultipartForm(40 << 20); err != nil {
+		feilside(w, http.StatusBadRequest, "for stor eller ugyldig opplasting")
+		return
+	}
+	defer r.MultipartForm.RemoveAll()
+	visFeil := func(melding string) {
+		d := &side{Tittel: "Import og eksport", Aktiv: "import", Feil: melding, Data: s.finnes(), V: url.Values(r.MultipartForm.Value)}
+		if b, err := bok.LesFil(s.fil); err == nil {
+			d.Bok = b
+		}
+		d.status = http.StatusUnprocessableEntity
+		s.vis(w, "import", d)
+	}
+	f := &skjema{v: url.Values(r.MultipartForm.Value)}
+	hv := orgbrain.Valg{
+		Navn: f.tekst("navn"), Orgnr: strings.ReplaceAll(f.tekst("orgnr"), " ", ""),
+		Palydende: f.belop("palydende", "pålydende", false),
+		Vedtekter: bok.Vedtekter{
+			SamtykkeKreves: bok.Bool(!f.avkrysset("uten_samtykke")), Forkjopsrett: bok.Bool(!f.avkrysset("uten_forkjopsrett")),
+			PantTillatt: bok.Bool(!f.avkrysset("uten_pant")),
+		},
+		Samtykke: f.tekst("samtykke"), Forkjopsrett: f.tekst("forkjopsrett"),
+	}
+	if hv.Navn == "" {
+		f.feil_("selskapets navn mangler")
+	}
+	if hv.Orgnr != "" && !bok.GyldigOrgnr(hv.Orgnr) {
+		f.feil_("organisasjonsnummeret har ugyldig kontrollsiffer")
+	}
+	if err := f.feil(); err != nil {
+		visFeil(err.Error())
+		return
+	}
+	var filer []orgbrain.Fil
+	for _, fh := range r.MultipartForm.File["filer"] {
+		fil, err := fh.Open()
+		if err != nil {
+			visFeil(err.Error())
+			return
+		}
+		defer fil.Close()
+		filer = append(filer, orgbrain.Fil{Navn: fh.Filename, R: fil, Storrelse: fh.Size})
+	}
+	if len(filer) == 0 {
+		visFeil("Velg filene fra Orgbrain (.xlsx).")
+		return
+	}
+	res, err := orgbrain.LesFiler(filer, hv)
+	if err != nil {
+		visFeil("Importen fra Orgbrain er avvist: " + err.Error())
+		return
+	}
+	if s.finnes() && f.tekst("erstatt") != "ja" {
+		visFeil("Det finnes allerede en aksjebok. Kryss av for å erstatte den.")
+		return
+	}
+	if err := s.lagre(res.Bok); err != nil {
+		visFeil(err.Error())
+		return
+	}
+	melding := fmt.Sprintf("Importerte %s fra Orgbrain: %d aksjeeiere, %d transaksjoner.", res.Bok.Selskap.Navn, len(res.Bok.Aksjeeiere), len(res.Bok.Transaksjoner))
+	for _, m := range res.Merknader {
+		melding += "\n• " + m
+	}
+	http.Redirect(w, r, "/valider?melding="+url.QueryEscape(melding), http.StatusSeeOther)
 }
 
 func (s *Server) importLagre(w http.ResponseWriter, r *http.Request) {

@@ -1,4 +1,4 @@
-package hendelser
+package orgbrain
 
 import (
 	"archive/zip"
@@ -183,5 +183,64 @@ func TestFodselsnummer(t *testing.T) {
 	}
 	if _, ok := fraFodselsnummer("32137012345"); ok {
 		t.Error("ugyldig dato godtatt")
+	}
+}
+
+func fil(t *testing.T, navn string, rader [][]string) Fil {
+	data := lagXLSX(t, rader)
+	return Fil{Navn: navn, R: bytes.NewReader(data), Storrelse: int64(len(data))}
+}
+
+func oyeblikk(kariNumre string) [][]string {
+	return [][]string{
+		{"Privatperson", "Organisasjon"},
+		{"Navn Personlig Eier", "Organisasjonsnavn", "Organisasjonsnummer", "E-post", "Antall aksjer", "Aksjeklasse", "Aksjenummer", "Fødselsnummer", "Adresse", "Postnr", "By", "Land"},
+		{"", "Eier Holding AS", "988777668", "post@eier.example", "298500", "Ordinære aksjer", "1501-300000"},
+		{"Kari Testesen", "", "", "kari@example.no", "1000", "Ordinære aksjer", kariNumre, "01017012345"},
+		{"Sven Svensson", "", "", "sven@example.se", "500", "Ordinære aksjer", "1001-1500", "150575", "Gatan 1", "411 28", "Göteborg", "Sverige"},
+	}
+}
+
+func TestOrgbrainFlereFiler(t *testing.T) {
+	v := Valg{Navn: "Test AS", Samtykke: "gitt", Forkjopsrett: "frafalt"}
+	logg := eksempel()
+	logg[4][9] = "" // Svens e-post mangler i hendelsesloggen
+	cap := [][]string{
+		{"Eier", "Aksjer", "Eierandel"},
+		{"Eier Holding AS", "298500"}, {"Kari Testesen", "1000"}, {"Sven Svensson", "500"}, {"Totalt", "300000"},
+	}
+	eiere := [][]string{
+		{"Privatperson", "Organisasjon"},
+		{"Navn Personlig Eier", "Organisasjonsnavn", "Organisasjonsnummer", "Representantens navn", "E-post", "Fødselsnummer"},
+		{"Sven Svensson", "", "", "", "sven@example.se", "150575"},
+	}
+	res, err := LesFiler([]Fil{fil(t, "cap.xlsx", cap), fil(t, "logg.xlsx", logg), fil(t, "eiere.xlsx", eiere), fil(t, "bilde.xlsx", oyeblikk("1-1000"))}, v)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sven, _ := res.Bok.Eier("sven-svensson")
+	if sven.DigitalAdresse != "sven@example.se" {
+		t.Errorf("e-post ble ikke fylt inn fra eierlisten: %+v", sven)
+	}
+	if !strings.Contains(strings.Join(res.Merknader, "\n"), "også aksjenumrene") {
+		t.Errorf("mangler kontrollmerknad: %v", res.Merknader)
+	}
+
+	// Avvik i aksjenumre mot øyeblikksbildet avviser importen.
+	_, err = LesFiler([]Fil{fil(t, "logg.xlsx", eksempel()), fil(t, "bilde.xlsx", oyeblikk("2-1001"))}, v)
+	if err == nil || !strings.Contains(err.Error(), "aksjenumre") {
+		t.Fatalf("avvik ble ikke oppdaget: %v", err)
+	}
+	// Feil antall i cap table.
+	cap[1][1] = "298000"
+	if _, err = LesFiler([]Fil{fil(t, "logg.xlsx", eksempel()), fil(t, "cap.xlsx", cap)}, v); err == nil {
+		t.Fatal("feil i cap table ble ikke oppdaget")
+	}
+	// Uten hendelseslogg, og med ukjent fil.
+	if _, err = LesFiler([]Fil{fil(t, "cap.xlsx", cap)}, v); err == nil {
+		t.Fatal("godtok import uten hendelseslogg")
+	}
+	if _, err = LesFiler([]Fil{fil(t, "logg.xlsx", eksempel()), fil(t, "x.xlsx", [][]string{{"Hei"}})}, v); err == nil {
+		t.Fatal("godtok ukjent fil")
 	}
 }

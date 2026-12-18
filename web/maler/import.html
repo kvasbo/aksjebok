@@ -23,4 +23,39 @@
     <p class="handlinger"><button type="submit">Importer</button></p>
   </form>
 </section>
+<section>
+  <h2>Import fra Orgbrain</h2>
+  <p>Last opp hendelsesloggen fra Orgbrain. Den bygger historikken. Ta gjerne med eierlisten,
+    øyeblikksbildet og cap table fra samme eksport: de fyller ut opplysninger om aksjeeierne, og
+    resultatet kontrolleres mot dem. Avviker noe, blir ingenting importert.</p>
+  <form method="post" action="/import/orgbrain" enctype="multipart/form-data" class="skjema">
+    <label class="felt"><span>Filer fra Orgbrain (.xlsx)</span><input type="file" name="filer" accept=".xlsx" multiple required></label>
+    <div class="rutenett">
+      <label class="felt"><span>Selskapets navn</span><input name="navn" value="{{if .V.Get "navn"}}{{.V.Get "navn"}}{{else if .Bok}}{{.Bok.Selskap.Navn}}{{end}}" required></label>
+      <label class="felt"><span>Organisasjonsnummer</span><input name="orgnr" value="{{if .V.Get "orgnr"}}{{.V.Get "orgnr"}}{{else if .Bok}}{{.Bok.Selskap.Orgnr}}{{end}}" inputmode="numeric"></label>
+      <label class="felt"><span>Pålydende (kr)</span><input name="palydende" value="{{.V.Get "palydende"}}" inputmode="decimal"><small>Tomt: prisen i stiftelsen</small></label>
+    </div>
+    <fieldset><legend>Vedtektene</legend>
+      <p class="liten">Orgbrain-filene sier ikke noe om vedtektene. Uten avkrysning gjelder lovens standard.</p>
+      <label class="kryss"><input type="checkbox" name="uten_samtykke" value="1"{{if .V.Get "uten_samtykke"}} checked{{end}}> Erverv krever ikke samtykke</label>
+      <label class="kryss"><input type="checkbox" name="uten_forkjopsrett" value="1"{{if .V.Get "uten_forkjopsrett"}} checked{{end}}> Aksjeeierne har ikke forkjøpsrett</label>
+      <label class="kryss"><input type="checkbox" name="uten_pant" value="1"{{if .V.Get "uten_pant"}} checked{{end}}> Pantsettelse er ikke tillatt</label>
+    </fieldset>
+    <fieldset><legend>Overdragelsene</legend>
+      <p class="liten">Når vedtektene krever samtykke eller har forkjøpsrett, må hver overdragelse ha en status. Den
+        føres på alle overdragelsene, med en merknad om at den er satt ved importen.</p>
+      <div class="rutenett">
+        <label class="felt"><span>Samtykke</span><select name="samtykke">{{$s := .V.Get "samtykke"}}
+          <option value=""{{if eq $s ""}} selected{{end}}>Ikke oppgitt</option>
+          <option value="gitt"{{if eq $s "gitt"}} selected{{end}}>Gitt (samme dag)</option></select></label>
+        <label class="felt"><span>Forkjøpsrett</span><select name="forkjopsrett">{{$f := .V.Get "forkjopsrett"}}
+          <option value=""{{if eq $f ""}} selected{{end}}>Ikke oppgitt</option>
+          <option value="frafalt"{{if eq $f "frafalt"}} selected{{end}}>Frafalt</option>
+          <option value="unntatt"{{if eq $f "unntatt"}} selected{{end}}>Unntatt (nærstående)</option></select></label>
+      </div>
+    </fieldset>
+    {{if .Data}}<label class="kryss"><input type="checkbox" name="erstatt" value="ja"> Erstatt den gjeldende aksjeboken{{if .Bok}} for {{.Bok.Selskap.Navn}}{{end}}</label>{{end}}
+    <p class="handlinger"><button type="submit">Importer fra Orgbrain</button></p>
+  </form>
+</section>
 {{end}}
