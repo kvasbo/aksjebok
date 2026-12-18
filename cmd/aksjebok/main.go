@@ -9,11 +9,12 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 
 	"github.com/kvasbo/aksjebok/bok"
-	"github.com/kvasbo/aksjebok/hendelser"
+	"github.com/kvasbo/aksjebok/orgbrain"
 )
 
 const bruk = `aksjebok – aksjeeierbok for aksjeselskaper (aksjeloven kap. 4 II)
@@ -52,10 +53,11 @@ Utskrift og kontroll
 
 Import og eksport
   eksport        Skriv boken som JSON (-o fil, --oversikt for utregnet beholdning)
-  import FIL     Les og kontroller en JSON-bok og gjør den til gjeldende (--erstatt).
-                 En .xlsx-fil leses som hendelseslogg fra et annet system
-                 (--navn --orgnr --palydende --samtykke --forkjopsrett
-                 --uten-samtykke --uten-forkjopsrett --uten-pant)
+  import FIL     Les og kontroller en JSON-bok og gjør den til gjeldende (--erstatt)
+  import-orgbrain FILER
+                 Import fra Orgbrain: hendelseslogg (.xlsx), og eventuelt eierliste,
+                 øyeblikksbilde og cap table som kontroll (--navn --orgnr --palydende
+                 --samtykke --forkjopsrett --uten-samtykke --uten-forkjopsrett --uten-pant)
 
 Nettleser
   web            Start webgrensesnittet (--adresse, standard 127.0.0.1:8080).
@@ -137,6 +139,8 @@ func kjor(args []string, ut io.Writer) error {
 		return k.eksport(args)
 	case "import":
 		return k.importer(args)
+	case "import-orgbrain":
+		return k.importOrgbrain(args)
 	case "web":
 		return k.web(args)
 	}
@@ -982,30 +986,64 @@ func (k *kontekst) importer(args []string) error {
 	fs := nyeFlagg("import", false)
 	erstatt := fs.Bool("erstatt", false, "overskriv eksisterende aksjebokfil")
 	if len(args) == 0 {
-		return errors.New("bruk: aksjebok import FIL.json|FIL.xlsx [--erstatt] (se README for regnearkvalgene)")
+		return errors.New("bruk: aksjebok import FIL.json [--erstatt]")
 	}
 	kilde := args[0]
-	regneark := strings.HasSuffix(strings.ToLower(kilde), ".xlsx")
-	hv := hendelser.Valg{}
-	var utenSamtykke, utenForkjop, utenPant bool
-	fs.StringVar(&hv.Navn, "navn", "", "regneark: selskapets foretaksnavn")
-	fs.StringVar(&hv.Orgnr, "orgnr", "", "regneark: selskapets organisasjonsnummer")
-	fs.Var(belopFlagg{&hv.Palydende}, "palydende", "regneark: pålydende per aksje (standard: prisen i stiftelsen)")
-	fs.BoolVar(&utenSamtykke, "uten-samtykke", false, "regneark: vedtektene krever ikke samtykke ved erverv")
-	fs.BoolVar(&utenForkjop, "uten-forkjopsrett", false, "regneark: vedtektene har ikke forkjøpsrett")
-	fs.BoolVar(&utenPant, "uten-pant", false, "regneark: vedtektene forbyr pantsettelse")
-	fs.StringVar(&hv.Samtykke, "samtykke", "", "regneark: status for samtykke på hver overdragelse (gitt)")
-	fs.StringVar(&hv.Forkjopsrett, "forkjopsrett", "", "regneark: status for forkjøpsrett på hver overdragelse (frafalt, utlopt, unntatt)")
 	if err := fs.Parse(args[1:]); err != nil {
 		return err
 	}
-	var b *bok.Aksjebok
-	if regneark {
-		if hv.Navn == "" {
-			return errors.New("oppgi selskapets navn med --navn (regnearket har det ikke)")
+	if strings.HasSuffix(strings.ToLower(kilde), ".xlsx") {
+		return errors.New("regneark fra Orgbrain leses med «aksjebok import-orgbrain»")
+	}
+	r, err := apne(kilde)
+	if err != nil {
+		return err
+	}
+	defer r.Close()
+	b, err := bok.Les(r)
+	if err != nil {
+		return fmt.Errorf("importen er avvist: %w", err)
+	}
+	return k.taIBruk(b, *erstatt)
+}
+
+// importOrgbrain bygger boken fra eksportfilene til Orgbrain.
+func (k *kontekst) importOrgbrain(args []string) error {
+	fs := nyeFlagg("import-orgbrain", false)
+	erstatt := fs.Bool("erstatt", false, "overskriv eksisterende aksjebokfil")
+	hv := orgbrain.Valg{}
+	var utenSamtykke, utenForkjop, utenPant bool
+	fs.StringVar(&hv.Navn, "navn", "", "selskapets foretaksnavn (påkrevd)")
+	fs.StringVar(&hv.Orgnr, "orgnr", "", "selskapets organisasjonsnummer")
+	fs.Var(belopFlagg{&hv.Palydende}, "palydende", "pålydende per aksje (standard: prisen i stiftelsen)")
+	fs.BoolVar(&utenSamtykke, "uten-samtykke", false, "vedtektene krever ikke samtykke ved erverv")
+	fs.BoolVar(&utenForkjop, "uten-forkjopsrett", false, "vedtektene har ikke forkjøpsrett")
+	fs.BoolVar(&utenPant, "uten-pant", false, "vedtektene forbyr pantsettelse")
+	fs.StringVar(&hv.Samtykke, "samtykke", "", "status for samtykke på hver overdragelse (gitt)")
+	fs.StringVar(&hv.Forkjopsrett, "forkjopsrett", "", "status for forkjøpsrett på hver overdragelse (frafalt, utlopt, unntatt)")
+	// Filene kan stå før eller etter flaggene.
+	var kilder, flagg []string
+	for i, a := range args {
+		if strings.HasPrefix(a, "-") {
+			flagg = args[i:]
+			break
 		}
-		hv.Vedtekter = bok.Vedtekter{SamtykkeKreves: bok.Bool(!utenSamtykke), Forkjopsrett: bok.Bool(!utenForkjop), PantTillatt: bok.Bool(!utenPant)}
-		f, err := os.Open(kilde)
+		kilder = append(kilder, a)
+	}
+	if err := fs.Parse(flagg); err != nil {
+		return err
+	}
+	kilder = append(kilder, fs.Args()...)
+	if len(kilder) == 0 {
+		return errors.New("bruk: aksjebok import-orgbrain hendelser.xlsx [eiere.xlsx øyeblikksbilde.xlsx cap-table.xlsx] --navn NAVN [flagg]")
+	}
+	if hv.Navn == "" {
+		return errors.New("oppgi selskapets navn med --navn (filene har det ikke)")
+	}
+	hv.Vedtekter = bok.Vedtekter{SamtykkeKreves: bok.Bool(!utenSamtykke), Forkjopsrett: bok.Bool(!utenForkjop), PantTillatt: bok.Bool(!utenPant)}
+	var filer []orgbrain.Fil
+	for _, kl := range kilder {
+		f, err := os.Open(kl)
 		if err != nil {
 			return err
 		}
@@ -1014,25 +1052,20 @@ func (k *kontekst) importer(args []string) error {
 		if err != nil {
 			return err
 		}
-		res, err := hendelser.Les(f, info.Size(), hv)
-		if err != nil {
-			return fmt.Errorf("innlesingen er avvist: %w", err)
-		}
-		b = res.Bok
-		for _, m := range res.Merknader {
-			fmt.Fprintln(k.ut, "Merk:", m)
-		}
-	} else {
-		r, err := apne(kilde)
-		if err != nil {
-			return err
-		}
-		defer r.Close()
-		if b, err = bok.Les(r); err != nil {
-			return fmt.Errorf("importen er avvist: %w", err)
-		}
+		filer = append(filer, orgbrain.Fil{Navn: filepath.Base(kl), R: f, Storrelse: info.Size()})
 	}
-	if _, err := os.Stat(k.fil); err == nil && !*erstatt {
+	res, err := orgbrain.LesFiler(filer, hv)
+	if err != nil {
+		return fmt.Errorf("importen fra Orgbrain er avvist: %w", err)
+	}
+	for _, m := range res.Merknader {
+		fmt.Fprintln(k.ut, "Merk:", m)
+	}
+	return k.taIBruk(res.Bok, *erstatt)
+}
+
+func (k *kontekst) taIBruk(b *bok.Aksjebok, erstatt bool) error {
+	if _, err := os.Stat(k.fil); err == nil && !erstatt {
 		return fmt.Errorf("%s finnes allerede; bruk --erstatt for å overskrive", k.fil)
 	}
 	if err := k.lagre(b); err != nil {

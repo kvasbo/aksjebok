@@ -1,4 +1,4 @@
-package hendelser
+package orgbrain
 
 import (
 	"archive/zip"

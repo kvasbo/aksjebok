@@ -11,12 +11,19 @@ ikke juridisk rådgivning.
 
 ## Bygg
 
+Fra en klone av repoet:
+
 ```sh
-go install github.com/kvasbo/aksjebok/cmd/aksjebok@latest
-# eller fra en klone:
-go build -o aksjebok ./cmd/aksjebok
-go test ./...
+./bygg.sh             # gofmt, vet, tester og bygg til ./aksjebok
+./bygg.sh installer   # det samme, og installer i $(go env GOPATH)/bin
+./web.sh              # bygg og start webgrensesnittet, og åpne nettleseren
 ```
+
+`web.sh` bruker `data/aksjebok.json` (eller `$AKSJEBOK_FIL`), eller filen du gir som argument.
+Porten er 8080, eller `PORT=9000 ./web.sh`. Mappen `data/` er utelatt fra git, så aksjeboken
+med personopplysninger ikke havner i repoet.
+
+Uten klone: `go install github.com/kvasbo/aksjebok/cmd/aksjebok@latest`.
 
 ## Kom i gang
 
@@ -94,32 +101,35 @@ Fritar vedtektene fra samtykke eller forkjøpsrett, angi det ved stiftelsen
 Erververen må stå i aksjeeierregisteret før overdragelsen føres (`aksjeeier legg-til`).
 `aksjebok angre --ja` fjerner siste transaksjon om noe er ført feil.
 
-### Innlesing fra regneark (hendelseslogg)
+### Import fra Orgbrain
 
-Eksporterer du hendelsene fra et annet aksjeboksystem som `.xlsx` (kolonnene Type, Dato,
-Hendelsesreferanse, Aksjeklasse, Antall, Pris, Aksjenummer og kjøper- og selgerfelt), kan
-`import` bygge boken av dem:
+Eksporter hendelsene fra Orgbrain som `.xlsx`, gjerne sammen med eierlisten, øyeblikksbildet og
+cap table fra samme eksport, og les dem inn med `import-orgbrain`. På webgrensesnittet finnes det
+samme under «Import og eksport».
 
 ```sh
-aksjebok -f selskap.json import hendelser.xlsx --navn "Selskap AS" --orgnr 999999999 \
-  --samtykke gitt --forkjopsrett frafalt
+aksjebok -f selskap.json import-orgbrain hendelser.xlsx eiere.xlsx øyeblikksbilde.xlsx cap-table.xlsx \
+  --navn "Selskap AS" --orgnr 999999999 --samtykke gitt --forkjopsrett frafalt
 ```
 
-* Første hendelse må være stiftelsen. Støttede typer er foreløpig Stiftelse og Kjøp/salg;
-  andre typer avvises med radnummer.
+* Filtypen gjenkjennes på kolonnene. Hendelsesloggen er påkrevd og bygger historikken.
+  Eierlisten og øyeblikksbildet fyller inn det hendelsesloggen mangler om aksjeeierne.
+  Øyeblikksbildet og cap table er fasit: avviker beholdningen eller aksjenumrene, avvises importen.
+* Første hendelse må være stiftelsen. Foreløpig støttes Stiftelse og Kjøp/salg; andre
+  hendelsestyper avvises med radnummer.
 * Hver hendelse føres som en transaksjon og kontrolleres som vanlig. Bryter én en regel,
   lagres ingenting.
 * Tidsstemplene regnes om til norsk dato. Mangler aksjenumre, overdras selgerens laveste numre.
 * Investorid på ni sifre med gyldig kontrollsiffer blir organisasjonsnummer. Et fødselsnummer
   blir til fødselsdato; selve fødselsnummeret lagres ikke. Seks sifre tolkes som fødselsdato
   (DDMMÅÅ). Kontaktperson, telefon, konto-/VPS-nummer og LEI tas ikke med.
-* Regnearket sier ikke noe om vedtektene, pålydende, samtykke eller forkjøpsrett:
+* Filene sier ikke noe om vedtektene, pålydende, samtykke eller forkjøpsrett:
   * Vedtektene får lovens standard (samtykke og forkjøpsrett). Bruk `--uten-samtykke`,
     `--uten-forkjopsrett` og `--uten-pant` om vedtektene sier noe annet.
   * Pålydende settes lik prisen i stiftelsen med mindre du gir `--palydende`.
   * Krever vedtektene samtykke eller har forkjøpsrett, må du oppgi hvilken status som skal føres
     på overdragelsene (`--samtykke gitt`, `--forkjopsrett frafalt`). Ellers avvises
-    innlesingen. Overdragelser der statusen er satt slik, får en merknad om det.
+    importen. Overdragelser der statusen er satt slik, får en merknad om det.
     Forkjøpsrett føres ikke når selgeren eier alle aksjene, for da har ingen andre den.
 
 ## Kommandoer
@@ -147,7 +157,8 @@ aksjebok -f selskap.json import hendelser.xlsx --navn "Selskap AS" --orgnr 99999
 | `melding ID` | Melding etter § 4-10 | `--per --dato` |
 | `valider` | Kontroll mot loven (avslutter med feilkode ved feil) | `--dato --json` |
 | `eksport` | Hele boken som JSON | `-o fil --oversikt --per --offentlig` |
-| `import FIL` | Les, kontroller og ta i bruk en bok (JSON, eller hendelseslogg som .xlsx) | `--erstatt`; for .xlsx også `--navn --orgnr --palydende --samtykke --forkjopsrett --uten-samtykke --uten-forkjopsrett --uten-pant` |
+| `import FIL` | Les, kontroller og ta i bruk en bok (JSON) | `--erstatt` |
+| `import-orgbrain FILER` | Import fra Orgbrain (.xlsx) | `--navn --orgnr --palydende --samtykke --forkjopsrett --uten-samtykke --uten-forkjopsrett --uten-pant --erstatt` |
 | `web` | Webgrensesnitt | `--adresse` (standard 127.0.0.1:8080), miljøvariabel `AKSJEBOK_PASSORD` |
 
 Alle transaksjonskommandoer tar `--dato` (dagen for innføringen, standard i dag) og `--merknad`.

@@ -179,3 +179,4 @@ details > summary { cursor: pointer; }
 
 /* Første knapp i skjemaet bestemmer hva Enter gjør; denne sørger for at det er «før inn». */
 .standardknapp { position: absolute; left: -10000px; width: 1px; height: 1px; overflow: hidden; }
+.beskjed .tekst { white-space: pre-line; }

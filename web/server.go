@@ -124,6 +124,7 @@ func (s *Server) Handler() http.Handler {
 	m.HandleFunc("GET /eksport/oversikt", s.medBok(s.eksportOversikt))
 	m.HandleFunc("GET /import", s.importSkjema)
 	m.HandleFunc("POST /import", s.importLagre)
+	m.HandleFunc("POST /import/orgbrain", s.importOrgbrain)
 	m.HandleFunc("GET /opprett", s.opprettSkjema)
 	m.HandleFunc("POST /opprett", s.opprett)
 	return s.sikkerhet(m)

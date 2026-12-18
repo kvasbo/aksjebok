@@ -1,7 +1,10 @@
 package web
 
 import (
+	"archive/zip"
 	"bytes"
+	"fmt"
+	"io"
 	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
@@ -262,4 +265,55 @@ func TestMalerEscaper(t *testing.T) {
 	if strings.Contains(w.Body.String(), "<script>alert") {
 		t.Fatal("navn er ikke escapet")
 	}
+}
+
+// orgbrainLogg er en minimal hendelseslogg fra Orgbrain.
+func orgbrainLogg(t *testing.T) []byte {
+	rader := [][]string{
+		{"Type", "Dato", "Hendelsesreferanse", "Aksjeklasse", "Antall", "Pris", "Aksjenummer", "Kjøper", "Investorid kjøper", "E-post kjøper", "Adresse kjøper", "Selger", "Investorid selger"},
+		{"Stiftelse", "2026-01-10T09:00:00.000Z", "1", "Ordinære aksjer", "30000", "1", "", "Eier Holding AS", "988777668", "post@eier.example", "Gate 1"},
+		{"Kjøp/salg", "2026-02-01T09:00:00.000Z", "2", "Ordinære aksjer", "100", "2", "", "Kari Testesen", "01017012345", "kari@example.no", "Vei 2", "Eier Holding AS", "988777668"},
+	}
+	var buf bytes.Buffer
+	z := zip.NewWriter(&buf)
+	w, _ := z.Create("xl/worksheets/sheet1.xml")
+	io.WriteString(w, `<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>`)
+	for i, r := range rader {
+		fmt.Fprintf(w, `<row r="%d">`, i+1)
+		for j, c := range r {
+			fmt.Fprintf(w, `<c r="%c%d" t="inlineStr"><is><t>%s</t></is></c>`, 'A'+j, i+1, c)
+		}
+		io.WriteString(w, `</row>`)
+	}
+	io.WriteString(w, `</sheetData></worksheet>`)
+	z.Close()
+	return buf.Bytes()
+}
+
+func TestImportOrgbrain(t *testing.T) {
+	k, s := nyKlient(t)
+	if w := k.get("/import"); strings.Contains(w.Body.String(), "nil") {
+		t.Fatal("importskjemaet uten bok viser nil i et felt")
+	}
+	var buf bytes.Buffer
+	mw := multipart.NewWriter(&buf)
+	fw, _ := mw.CreateFormFile("filer", "hendelser.xlsx")
+	fw.Write(orgbrainLogg(t))
+	mw.WriteField("navn", "Test AS")
+	mw.WriteField("samtykke", "gitt")
+	mw.WriteField("forkjopsrett", "frafalt")
+	mw.Close()
+	r := httptest.NewRequest("POST", "/import/orgbrain", &buf)
+	r.Header.Set("Content-Type", mw.FormDataContentType())
+	w := k.gjor(r)
+	forvent(t, w, http.StatusSeeOther)
+	forvent(t, k.get(w.Header().Get("Location")), http.StatusOK, "fra Orgbrain")
+	b, err := bok.LesFil(s.fil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(b.Transaksjoner) != 2 || b.Selskap.Navn != "Test AS" {
+		t.Fatalf("feil bok: %d transaksjoner, %q", len(b.Transaksjoner), b.Selskap.Navn)
+	}
+	forvent(t, k.get("/import"), http.StatusOK, "Import fra Orgbrain")
 }

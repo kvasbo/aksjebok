@@ -25,7 +25,7 @@
 </header>
 <main>
   {{if .Beskjed}}
-  <div class="beskjed ok" role="status">{{.Beskjed}}
+  <div class="beskjed ok" role="status"><span class="tekst">{{.Beskjed}}</span>
     {{if .Funn}}<ul class="funnliste">{{range .Funn}}<li class="funn {{alvor .Alvor}}">{{.}}</li>{{end}}</ul>{{end}}
   </div>
   {{end}}
