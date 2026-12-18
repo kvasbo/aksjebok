@@ -1270,3 +1270,28 @@ func (s *Tilstand) anmerkning(t *Transaksjon) error {
 	s.Anmerkninger = append(s.Anmerkninger, InnfortAnmerkning{Anmerkning: *a, Dato: t.Dato, Nr: t.Nr})
 	return nil
 }
+
+// LavesteAksjer velger de laveste aksjenumrene en eier har, f.eks. når
+// brukeren oppgir antall i stedet for aksjenumre. Tom klasse betyr alle klasser.
+func (s *Tilstand) LavesteAksjer(eier string, antall int64, klasse string) (Aksjenumre, error) {
+	if antall <= 0 {
+		return nil, errors.New("antall må være større enn null")
+	}
+	var ut Aksjenumre
+	igjen := antall
+	for _, p := range s.poster {
+		if igjen == 0 {
+			break
+		}
+		if p.Eier != eier || (klasse != "" && p.Klasse != klasse) {
+			continue
+		}
+		n := min(p.Antall(), igjen)
+		ut = append(ut, Intervall{Fra: p.Fra, Til: p.Fra + n - 1})
+		igjen -= n
+	}
+	if igjen > 0 {
+		return nil, fmt.Errorf("%s har bare %d aksjer", s.navn(eier), antall-igjen)
+	}
+	return ut.normaliser()
+}

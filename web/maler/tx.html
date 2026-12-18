@@ -1,0 +1,8 @@
+{{define "innhold"}}
+<h1>Transaksjoner fra JSON</h1>
+<p>Lim inn én transaksjon eller en liste. Alle kontrolleres; feiler én, føres ingen. Formatet er beskrevet i README.</p>
+<form method="post" action="/tx" class="skjema">
+  <textarea name="json" rows="22" class="kode" spellcheck="false" required>{{if .V.Get "json"}}{{.V.Get "json"}}{{else}}{{.Data}}{{end}}</textarea>
+  <p class="handlinger"><button type="submit">Før transaksjonene</button> <a href="/ny">Avbryt</a></p>
+</form>
+{{end}}

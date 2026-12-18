@@ -1,0 +1,46 @@
+{{define "innhold"}}
+<div class="tittelrad">
+  <h1>Historikk</h1>
+  <form method="get" action="/historikk" class="linjeskjema">
+    <label>Aksjeeier
+      <select name="aksjeeier">
+        <option value="">Alle</option>
+        {{range .Data.Register}}<option value="{{.ID}}" {{if eq .ID $.Data.Filter}}selected{{end}}>{{.Navn}}</option>{{end}}
+        <option value="selskapet" {{if eq "selskapet" $.Data.Filter}}selected{{end}}>Selskapet (egne aksjer)</option>
+      </select>
+    </label>
+    <button type="submit">Filtrer</button>
+  </form>
+</div>
+<p class="dempet">Nyeste først. Aksjeeierboken føres kronologisk; rettelser føres normalt som nye transaksjoner.</p>
+
+<table class="tabell">
+  <thead><tr><th class="tall">Nr</th><th>Dato</th><th>Type</th><th>Beskrivelse</th></tr></thead>
+  <tbody>
+  {{range .Data.Rader}}
+  <tr>
+    <td class="tall">{{.T.Nr}}</td>
+    <td>{{dato .T.Dato}}</td>
+    <td>{{.T.Type}}</td>
+    <td>{{.Beskrivelse}}
+      <details><summary>JSON</summary><pre class="json">{{.JSON}}</pre></details>
+    </td>
+  </tr>
+  {{else}}
+  <tr><td colspan="4">Ingen transaksjoner.</td></tr>
+  {{end}}
+  </tbody>
+</table>
+
+{{with .Data.Siste}}
+<section class="farlig">
+  <h2>Angre siste transaksjon</h2>
+  <p>Nr. {{.T.Nr}} ({{dato .T.Dato}}): {{.Beskrivelse}}</p>
+  <form method="post" action="/angre">
+    <input type="hidden" name="nr" value="{{.T.Nr}}">
+    <label class="kryss"><input type="checkbox" name="bekreft" value="ja" required> Ja, fjern transaksjon {{.T.Nr}} fra boken</label>
+    <button type="submit" class="fare">Fjern</button>
+  </form>
+</section>
+{{end}}
+{{end}}

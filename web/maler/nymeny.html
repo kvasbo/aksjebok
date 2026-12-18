@@ -1,0 +1,17 @@
+{{define "innhold"}}
+<h1>Ny transaksjon</h1>
+<div class="kort">
+  {{range .Data}}
+  <a href="/ny/{{.Type}}" class="kortlenke">
+    <strong>{{.Navn}}</strong>
+    <span>{{.Hjelp}}</span>
+    <small>{{.Hjemmel}}</small>
+  </a>
+  {{end}}
+  <a href="/tx" class="kortlenke">
+    <strong>Fra JSON</strong>
+    <span>Lim inn én eller flere transaksjoner i JSON-format</span>
+    <small>alle eller ingen føres</small>
+  </a>
+</div>
+{{end}}

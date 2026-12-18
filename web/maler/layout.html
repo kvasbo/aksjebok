@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="nb">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{.Tittel}}{{if .Selskap}} – {{.Selskap}}{{end}}</title>
+<link rel="stylesheet" href="/statisk/stil.css">
+</head>
+<body>
+<header class="topp">
+  <div class="merke">
+    <a href="/" class="logo">Aksjebok</a>
+    {{if .Selskap}}<span class="selskap">{{.Selskap}}{{with .Bok.Selskap.Orgnr}} · org.nr. {{.}}{{end}}</span>{{end}}
+  </div>
+  {{if .HarBok}}
+  <nav aria-label="Hovedmeny">
+    <a href="/" {{if eq .Aktiv "oversikt"}}aria-current="page"{{end}}>Oversikt</a>
+    <a href="/ny" {{if eq .Aktiv "ny"}}aria-current="page"{{end}}>Ny transaksjon</a>
+    <a href="/historikk" {{if eq .Aktiv "historikk"}}aria-current="page"{{end}}>Historikk</a>
+    <a href="/aksjeeiere" {{if eq .Aktiv "aksjeeiere"}}aria-current="page"{{end}}>Aksjeeiere</a>
+    <a href="/valider" {{if eq .Aktiv "valider"}}aria-current="page"{{end}}>Kontroll</a>
+    <a href="/import" {{if eq .Aktiv "import"}}aria-current="page"{{end}}>Import og eksport</a>
+  </nav>
+  {{end}}
+</header>
+<main>
+  {{if .Beskjed}}
+  <div class="beskjed ok" role="status">{{.Beskjed}}
+    {{if .Funn}}<ul class="funnliste">{{range .Funn}}<li class="funn {{alvor .Alvor}}">{{.}}</li>{{end}}</ul>{{end}}
+  </div>
+  {{end}}
+  {{if .Feil}}<div class="beskjed feil" role="alert">{{.Feil}}</div>{{end}}
+  {{block "innhold" .}}{{end}}
+</main>
+<footer class="bunn">
+  Fil: <code>{{.Filsti}}</code> · Reglene følger aksjeloven slik den står i Lovdata per 17.12.2026. Ikke juridisk rådgivning.
+</footer>
+</body>
+</html>

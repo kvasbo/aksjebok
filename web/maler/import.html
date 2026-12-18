@@ -1,0 +1,26 @@
+{{define "innhold"}}
+<h1>Import og eksport</h1>
+{{if .Bok}}
+<section>
+  <h2>Eksport</h2>
+  <ul class="lenkeliste">
+    <li><a href="/eksport">Hele aksjeboken (JSON)</a> – selskap, aksjeeierregister og alle transaksjoner. Kan importeres igjen.</li>
+    <li><a href="/eksport?offentlig=1">Hele aksjeboken uten digitale adresser</a> (§ 4-6)</li>
+    <li><a href="/eksport/oversikt">Aksjeeierboken per i dag (JSON)</a> – utregnede beholdninger, andeler og pant</li>
+  </ul>
+  <form method="get" action="/eksport/oversikt" class="linjeskjema">
+    <label>Aksjeeierboken per <input type="date" name="per" required></label>
+    <button type="submit">Last ned</button>
+  </form>
+</section>
+{{end}}
+<section>
+  <h2>Import</h2>
+  <p>Filen kontrolleres fullt ut før den tas i bruk. En bok som bryter reglene, blir avvist.</p>
+  <form method="post" action="/import" enctype="multipart/form-data" class="skjema">
+    <label class="felt"><span>JSON-fil</span><input type="file" name="fil" accept=".json,application/json" required></label>
+    {{if .Data}}<label class="kryss"><input type="checkbox" name="erstatt" value="ja"> Erstatt den gjeldende aksjeboken{{if .Bok}} for {{.Bok.Selskap.Navn}}{{end}}</label>{{end}}
+    <p class="handlinger"><button type="submit">Importer</button></p>
+  </form>
+</section>
+{{end}}

@@ -1,0 +1,12 @@
+{{define "innhold"}}
+<div class="tittelrad skjul-utskrift">
+  <h1>Melding til aksjeeier</h1>
+  <form method="get" class="linjeskjema">
+    <label>Beholdning per <input type="date" name="per" value="{{iso .Data.Per}}"></label>
+    <label>Meldingens dato <input type="date" name="dato" value="{{iso .Data.Dato}}"></label>
+    <button type="submit">Oppdater</button>
+  </form>
+</div>
+<p class="dempet skjul-utskrift">Selskapet skal gi aksjeeieren melding når hun eller han innføres i aksjeeierboken, og når innføringen endres (aksjeloven § 4-10). Skriv ut med Ctrl+P / Cmd+P, eller kopier teksten.</p>
+{{if .Data.Tekst}}<pre class="brev">{{.Data.Tekst}}</pre>{{end}}
+{{end}}

@@ -52,6 +52,10 @@ Utskrift og kontroll
 Import og eksport
   eksport        Skriv boken som JSON (-o fil, --oversikt for utregnet beholdning)
   import FIL     Les og kontroller en JSON-bok og gjør den til gjeldende (--erstatt)
+
+Nettleser
+  web            Start webgrensesnittet (--adresse, standard 127.0.0.1:8080).
+                 Krever AKSJEBOK_PASSORD om den lytter på annet enn localhost.
 `
 
 func main() {
@@ -129,6 +133,8 @@ func kjor(args []string, ut io.Writer) error {
 		return k.eksport(args)
 	case "import":
 		return k.importer(args)
+	case "web":
+		return k.web(args)
 	}
 	return fmt.Errorf("ukjent kommando %q (se aksjebok hjelp)", kmd)
 }
@@ -507,23 +513,7 @@ func velgAksjer(b *bok.Aksjebok, eier string, antall int64, klasse string) (bok.
 	if err != nil {
 		return nil, err
 	}
-	var ut bok.Aksjenumre
-	igjen := antall
-	for _, p := range s.Poster() {
-		if igjen == 0 {
-			break
-		}
-		if p.Eier != eier || (klasse != "" && p.Klasse != klasse) {
-			continue
-		}
-		n := min(p.Antall(), igjen)
-		ut = append(ut, bok.Intervall{Fra: p.Fra, Til: p.Fra + n - 1})
-		igjen -= n
-	}
-	if igjen > 0 {
-		return nil, fmt.Errorf("%s har bare %d aksjer", eier, antall-igjen)
-	}
-	return ut, nil
+	return s.LavesteAksjer(eier, antall, klasse)
 }
 
 func (k *kontekst) overdragelse(args []string) error {

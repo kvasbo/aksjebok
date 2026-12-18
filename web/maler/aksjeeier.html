@@ -1,0 +1,40 @@
+{{define "innhold"}}
+<h1>{{if .Data.Endre}}{{.V.Get "navn"}}{{else}}Ny aksjeeier{{end}}</h1>
+{{if .Data.Endre}}<p class="handlinger"><a href="/melding/{{.Data.ID}}">Melding etter § 4-10</a> <a href="/historikk?aksjeeier={{.Data.ID}}">Historikk</a></p>{{end}}
+<form method="post" class="skjema">
+  <fieldset>
+    <legend>Identitet</legend>
+    <div class="rutenett">
+      <label class="felt"><span>ID</span>
+        <input name="id" value="{{.V.Get "id"}}" {{if .Data.Endre}}readonly{{else}}required{{end}} pattern="[\p{L}0-9][\p{L}0-9._\-]*" placeholder="f.eks. ola">
+        <small>Kort nøkkel som brukes i transaksjonene. Kan ikke endres senere.</small></label>
+      <label class="felt"><span>Type</span>
+        <select name="type">
+          {{$t := .V.Get "type"}}
+          <option value="person" {{if eq $t "person"}}selected{{end}}>Person</option>
+          <option value="selskap" {{if eq $t "selskap"}}selected{{end}}>Selskap / juridisk person</option>
+          <option value="sameie" {{if eq $t "sameie"}}selected{{end}}>Sameie (§ 4-3)</option>
+        </select></label>
+      <label class="felt bred"><span>Navn / foretaksnavn</span><input name="navn" value="{{.V.Get "navn"}}" required></label>
+      <label class="felt"><span>Fødselsdato</span><input type="date" name="fodselsdato" value="{{.V.Get "fodselsdato"}}"><small>For personer</small></label>
+      <label class="felt"><span>Organisasjonsnummer</span><input name="orgnr" value="{{.V.Get "orgnr"}}" inputmode="numeric"><small>For juridiske personer</small></label>
+    </div>
+  </fieldset>
+  <fieldset>
+    <legend>Adresser</legend>
+    <div class="rutenett">
+      <label class="felt bred"><span>Bostedsadresse / forretningsadresse</span><input name="adresse" value="{{.V.Get "adresse"}}"></label>
+      <label class="felt bred"><span>Postadresse</span><input name="postadresse" value="{{.V.Get "postadresse"}}"><small>Valgfritt, for juridiske personer</small></label>
+      <label class="felt bred"><span>Digital adresse</span><input type="email" name="digital_adresse" value="{{.V.Get "digital_adresse"}}"><small>Påkrevd etter § 4-5, men ikke offentlig (§ 4-6)</small></label>
+    </div>
+  </fieldset>
+  <fieldset>
+    <legend>Sameie (§ 4-3)</legend>
+    <div class="rutenett">
+      <label class="felt"><span>Representant</span><input name="representant" value="{{.V.Get "representant"}}"><small>Sameieren som opptrer som aksjeeier overfor selskapet</small></label>
+      <label class="felt"><span>Sameiere</span><textarea name="sameiere" rows="3">{{.V.Get "sameiere"}}</textarea><small>Én per linje</small></label>
+    </div>
+  </fieldset>
+  <p class="handlinger"><button type="submit">Lagre</button> <a href="/aksjeeiere">Avbryt</a></p>
+</form>
+{{end}}

@@ -1,0 +1,29 @@
+{{define "innhold"}}
+<div class="tittelrad">
+  <h1>Aksjeeiere</h1>
+  <a class="knapp" href="/aksjeeiere/ny">Ny aksjeeier</a>
+</div>
+<p class="dempet">Registeret over alle som eier eller har eid aksjer. Den som har vært part i en transaksjon, kan ikke slettes (§ 4-7 tredje ledd).</p>
+<table class="tabell">
+  <thead><tr><th>Navn</th><th>Type</th><th>Identitet</th><th>Adresse</th><th class="tall">Aksjer nå</th><th>§ 4-5</th><th></th></tr></thead>
+  <tbody>
+  {{range .Data}}
+  <tr>
+    <td><a href="/aksjeeiere/{{.A.ID}}">{{.A.Navn}}</a><br><span class="liten dempet">{{.A.ID}}</span></td>
+    <td>{{.A.Type}}</td>
+    <td>{{.Ident}}</td>
+    <td class="liten">{{.A.Adresse}}{{with .A.DigitalAdresse}}<br>{{.}}{{end}}</td>
+    <td class="tall">{{if .Antall}}{{tall .Antall}}{{else}}–{{end}}</td>
+    <td>{{if .Mangler}}<span class="funn feil">Mangler {{join .Mangler ", "}}</span>{{else if .Antall}}<span class="ok-merke">OK</span>{{end}}</td>
+    <td class="handlinger-celle">
+      {{if .Antall}}<a href="/melding/{{.A.ID}}">Melding</a>{{end}}
+      {{if .HarHistor}}<a href="/historikk?aksjeeier={{.A.ID}}">Historikk</a>{{else}}
+      <form method="post" action="/aksjeeiere/{{.A.ID}}/slett" class="inline"><button type="submit" class="lenke fare">Slett</button></form>{{end}}
+    </td>
+  </tr>
+  {{else}}
+  <tr><td colspan="7">Ingen aksjeeiere ennå.</td></tr>
+  {{end}}
+  </tbody>
+</table>
+{{end}}

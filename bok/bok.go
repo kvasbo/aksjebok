@@ -298,3 +298,6 @@ func (b *Aksjebok) LagreFil(sti string) error {
 	}
 	return os.Rename(tmp.Name(), sti)
 }
+
+// Parter gir ID-ene til aksjeeierne en transaksjon gjelder.
+func (t *Transaksjon) Parter() []string { return t.parter() }

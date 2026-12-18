@@ -1,0 +1,244 @@
+{{define "felt"}}<label class="felt{{if .Bred}} bred{{end}}"><span>{{.E}}</span><input type="{{or .T "text"}}" name="{{.N}}" value="{{.V.Get .N}}"{{if .P}} required{{end}}{{with .Ph}} placeholder="{{.}}"{{end}}{{with .Im}} inputmode="{{.}}"{{end}}>{{with .H}}<small>{{.}}</small>{{end}}</label>{{end}}
+
+{{define "velg"}}<label class="felt{{if .Bred}} bred{{end}}"><span>{{.E}}</span><select name="{{.N}}"{{if .P}} required{{end}}>{{$v := .V.Get .N}}<option value="">{{or .Tom "Velg …"}}</option>{{range .Valg}}<option value="{{.ID}}"{{if eq .ID $v}} selected{{end}}>{{.Navn}}{{if .Antall}} – {{tall .Antall}} aksjer{{end}}</option>{{end}}</select>{{with .H}}<small>{{.}}</small>{{end}}</label>{{end}}
+
+{{define "liste"}}<label class="felt{{if .Bred}} bred{{end}}"><span>{{.E}}</span><select name="{{.N}}"{{if .P}} required{{end}}>{{$v := .V.Get .N}}{{range .Valg}}<option value="{{.Verdi}}"{{if eq .Verdi $v}} selected{{end}}>{{.Tekst}}</option>{{end}}</select>{{with .H}}<small>{{.}}</small>{{end}}</label>{{end}}
+
+{{define "kryss"}}<label class="kryss"><input type="checkbox" name="{{.N}}" value="1"{{if .V.Get .N}} checked{{end}}> {{.E}}{{with .H}} <small>{{.}}</small>{{end}}</label>{{end}}
+
+{{define "radio"}}<div class="radio" role="radiogroup">{{$n := .N}}{{$v := .V.Get .N}}{{range .Valg}}<label class="kryss"><input type="radio" name="{{$n}}" value="{{.Verdi}}"{{if eq .Verdi $v}} checked{{end}}> {{.Tekst}}</label>{{end}}</div>{{end}}
+
+{{define "beholdninger"}}{{with .}}{{if .Aksjeeiere}}
+<details class="beholdninger"><summary>Hvem eier hvilke aksjenumre</summary>
+<table class="tabell kompakt"><tbody>{{range .Aksjeeiere}}<tr><td>{{.Aksjeeier.Navn}}</td><td class="tall">{{tall .Antall}}</td><td class="nr">{{range $i, $p := .Poster}}{{if $i}}, {{end}}{{$p.Aksjer}}{{with $p.Klasse}} ({{.}}){{end}}{{range $p.Pant}} [pant {{.}}]{{end}}{{end}}</td></tr>{{end}}</tbody></table>
+</details>{{end}}{{end}}{{end}}
+
+{{define "vedtekter"}}
+<fieldset>
+  <legend>Vedtekter som påvirker aksjeboken</legend>
+  {{template "kryss" (dict "N" "v_samtykke" "E" "Erverv av aksjer krever samtykke fra selskapet" "H" "§ 4-15 annet ledd; lovens standard" "V" .V)}}
+  {{template "kryss" (dict "N" "v_forkjopsrett" "E" "Aksjeeierne har forkjøpsrett" "H" "§ 4-19; lovens standard" "V" .V)}}
+  {{template "kryss" (dict "N" "v_pant" "E" "Aksjer kan pantsettes" "H" "§ 4-8; lovens standard" "V" .V)}}
+  <div class="rutenett">
+    <label class="felt bred"><span>Aksjeklasser</span><textarea name="v_klasser" rows="3" placeholder="A; Ordinære aksjer&#10;B; Preferanseaksjer; uten stemmerett">{{.V.Get "v_klasser"}}</textarea>
+      <small>Én klasse per linje: kode; beskrivelse; eventuelt «uten stemmerett». Tomt betyr én aksjeklasse (§ 4-1).</small></label>
+  </div>
+  {{template "kryss" (dict "N" "v_klassebytte" "E" "Aksjer kan byttes mellom klasser" "H" "§ 4-1 annet ledd" "V" .V)}}
+  {{template "kryss" (dict "N" "v_fortrinn_klasse" "E" "Fortrinnsrett ved emisjon bare innen egen klasse" "H" "§ 10-4 annet ledd" "V" .V)}}
+  <div class="rutenett">
+    {{template "felt" (dict "N" "v_vps" "E" "Verdipapirsentral" "H" "Bare om aksjene er registrert i verdipapirsentral (§ 4-4). Da føres ikke aksjeeierbok." "V" .V)}}
+  </div>
+</fieldset>
+{{end}}
+
+{{define "tegninger"}}{{$d := .D}}{{$v := .V}}
+<fieldset>
+  <legend>Tegninger</legend>
+  <input type="hidden" name="rader" value="{{len $d.Rader}}">
+  <table class="tabell kompakt rader">
+    <thead><tr><th>Aksjeeier</th><th>Antall aksjer</th>{{if $d.Vedtekter.Aksjeklasser}}<th>Klasse</th>{{end}}</tr></thead>
+    <tbody>
+    {{range $d.Rader}}{{$r := .}}
+    <tr>
+      <td><select name="eier_{{.I}}"><option value="">–</option>{{range $d.Register}}<option value="{{.ID}}"{{if eq .ID $r.Eier}} selected{{end}}>{{.Navn}}{{if .Antall}} ({{tall .Antall}}){{end}}</option>{{end}}</select></td>
+      <td><input name="antall_{{.I}}" value="{{.Antall}}" inputmode="numeric" class="tallfelt"></td>
+      {{if $d.Vedtekter.Aksjeklasser}}<td><select name="klasse_{{.I}}">{{range $d.Vedtekter.Aksjeklasser}}<option value="{{.Kode}}"{{if eq .Kode $r.Klasse}} selected{{end}}>{{.Kode}}</option>{{end}}</select></td>{{end}}
+    </tr>
+    {{end}}
+    </tbody>
+  </table>
+  <p class="liten">Aksjene nummereres i rekkefølgen over. Mangler en tegner i listen? <a href="/aksjeeiere/ny">Legg til aksjeeier</a> først.
+    <button type="submit" name="handling" value="flere_rader" formnovalidate class="lenke">Flere rader</button></p>
+</fieldset>
+{{end}}
+
+{{define "innhold"}}{{$d := .Data}}{{$v := .V}}{{$t := $d.Info.Type}}
+<p class="smuler"><a href="/ny">Ny transaksjon</a> ›</p>
+<h1>{{$d.Info.Navn}} <span class="dempet hjemmel">{{$d.Info.Hjemmel}}</span></h1>
+<p class="ingress">{{$d.Info.Hjelp}}</p>
+{{with $d.Forslag}}<div class="beskjed ok">{{.}}</div>{{end}}
+
+<form method="post" action="/ny/{{$t}}" class="skjema">
+<button type="submit" class="standardknapp" tabindex="-1" aria-hidden="true">Før inn</button>
+
+{{if eq $t "stiftelse"}}
+  <fieldset><legend>Aksjene</legend><div class="rutenett">
+    {{template "felt" (dict "N" "palydende" "E" "Pålydende per aksje (kr)" "P" true "Im" "decimal" "Ph" "1" "H" "Aksjekapitalen må bli minst 30 000 kr (§ 3-1)" "V" $v)}}
+    {{template "felt" (dict "N" "kurs" "E" "Tegningskurs per aksje (kr)" "Im" "decimal" "H" "Standard er pålydende. Kan ikke være lavere (§ 2-12)." "V" $v)}}
+  </div></fieldset>
+  {{template "vedtekter" (dict "V" $v)}}
+  {{template "tegninger" (dict "D" $d "V" $v)}}
+{{end}}
+
+{{if eq $t "overdragelse"}}
+  <fieldset><legend>Partene og aksjene</legend><div class="rutenett">
+    {{template "velg" (dict "N" "fra" "E" "Avhender" "Valg" $d.Holdere "P" true "V" $v)}}
+    {{template "velg" (dict "N" "til" "E" "Erverver" "Valg" $d.TilValg "P" true "V" $v "H" "Må være registrert som aksjeeier. Velg selskapet for erverv av egne aksjer.")}}
+    {{template "felt" (dict "N" "aksjer" "E" "Aksjenumre" "Ph" "f.eks. 1-100, 151" "V" $v "H" "Eller fyll ut antall")}}
+    {{template "felt" (dict "N" "antall" "E" "… eller antall" "Im" "numeric" "V" $v "H" "Velger avhenderens laveste aksjenumre")}}
+    {{if $d.Vedtekter.Aksjeklasser}}{{template "felt" (dict "N" "klasse" "E" "Klasse (ved antall)" "V" $v)}}{{end}}
+  </div>
+  {{template "beholdninger" $d.Oversikt}}
+  </fieldset>
+  <fieldset><legend>Ervervet</legend><div class="rutenett">
+    {{template "liste" (dict "N" "grunnlag" "E" "Grunnlag" "V" $v "Valg" (valg "salg" "Salg" "gave" "Gave" "arv" "Arv" "skifte" "Skifte" "tvangssalg" "Tvangssalg" "tvangsinndrivelse" "Tvangsinndrivelse" "fusjon" "Fusjon" "fisjon" "Fisjon" "innlosning" "Innløsning" "annet" "Annet"))}}
+    {{template "felt" (dict "N" "vederlag" "E" "Vederlag per aksje (kr)" "Im" "decimal" "V" $v)}}
+    {{template "felt" (dict "N" "avtaledato" "E" "Avtaledato" "T" "date" "V" $v "H" "Standard er innføringsdatoen")}}
+    {{template "felt" (dict "N" "meldt" "E" "Meldt selskapet" "T" "date" "V" $v "H" "§ 4-12. Standard er avtaledatoen. Fristene for samtykke og forkjøpsrett løper herfra.")}}
+  </div></fieldset>
+  <fieldset><legend>Samtykke (§§ 4-15, 4-16)</legend>
+    {{if $d.Vedtekter.KreverSamtykke}}<p class="liten">Vedtektene krever samtykke. Uten samtykke kan erververen ikke føres inn.</p>{{else}}<p class="liten">Vedtektene krever ikke samtykke.</p>{{end}}
+    <div class="rutenett">
+    {{template "liste" (dict "N" "samtykke" "E" "Status" "V" $v "Valg" (valg "" "Ikke relevant" "gitt" "Gitt av styret" "ansett_gitt" "Ansett gitt (ikke nektet innen to måneder)" "nektet" "Nektet"))}}
+    {{template "felt" (dict "N" "samtykke_dato" "E" "Dato for samtykket" "T" "date" "V" $v)}}
+  </div></fieldset>
+  <fieldset><legend>Forkjøpsrett (§§ 4-19 til 4-23)</legend>
+    {{if $d.Vedtekter.HarForkjopsrett}}<p class="liten">Aksjeeierne har forkjøpsrett ved ethvert eierskifte. Den må være avklart før innføring.</p>{{else}}<p class="liten">Vedtektene har ikke forkjøpsrett.</p>{{end}}
+    <div class="rutenett">
+    {{template "liste" (dict "N" "forkjopsrett" "E" "Status" "V" $v "Valg" (valg "" "Ikke relevant" "frafalt" "Frafalt av alle rettighetshavere" "utlopt" "Utløpt (to måneder uten at den er brukt)" "unntatt" "Unntatt: personlig nærstående eller slektning i rett linje" "utovd" "Utøvd: erververen bruker forkjøpsretten"))}}
+    {{template "felt" (dict "N" "forkjop_merknad" "E" "Merknad" "V" $v)}}
+  </div></fieldset>
+  <fieldset><legend>Egne aksjer (§ 9-4)</legend><div class="rutenett">
+    <label class="felt"><span>Fullmakt</span><select name="fullmakt"><option value="">Ingen</option>{{range $d.Fullmakter}}{{if eq .Type "egne_aksjer"}}<option value="{{.ID}}"{{if eq .ID ($v.Get "fullmakt")}} selected{{end}}>{{.ID}} (til {{dato .Utloper}})</option>{{end}}{{end}}</select>
+      <small>Når selskapet erverver egne aksjer etter fullmakt fra generalforsamlingen</small></label>
+  </div></fieldset>
+{{end}}
+
+{{if eq $t "emisjon"}}
+  <fieldset><legend>Beslutningen</legend><div class="rutenett">
+    {{template "felt" (dict "N" "beslutning" "E" "Beslutningsdato" "T" "date" "P" true "V" $v "H" "Generalforsamlingens beslutning, eller styrets ved fullmakt")}}
+    {{template "felt" (dict "N" "tegningsfrist" "E" "Tegningsfrist" "T" "date" "V" $v "H" "Høyst tre måneder etter beslutningen (§ 10-1)")}}
+    {{template "felt" (dict "N" "meldt" "E" "Meldt Foretaksregisteret" "T" "date" "V" $v "H" "Innen tre måneder etter tegningsfristen (§ 10-9)")}}
+    {{template "felt" (dict "N" "kurs" "E" "Tegningskurs per aksje (kr)" "P" true "Im" "decimal" "V" $v "H" "Ikke lavere enn pålydende")}}
+    {{template "liste" (dict "N" "innskudd" "E" "Innskudd" "V" $v "Valg" (valg "penger" "Penger" "tingsinnskudd" "Tingsinnskudd" "motregning" "Motregning"))}}
+    <label class="felt"><span>Styrefullmakt</span><select name="fullmakt"><option value="">Ingen – generalforsamlingen beslutter</option>{{range $d.Fullmakter}}{{if eq .Type "kapitalforhoyelse"}}<option value="{{.ID}}"{{if eq .ID ($v.Get "fullmakt")}} selected{{end}}>{{.ID}} (brukt {{belop .Brukt}} av {{belop .MaksPalydende}} kr)</option>{{end}}{{end}}</select><small>§ 10-14</small></label>
+    {{if $d.Vedtekter.Aksjeklasser}}<label class="felt"><span>Klasse for nye aksjer</span><select name="klasse">{{range $d.Vedtekter.Aksjeklasser}}<option value="{{.Kode}}"{{if eq .Kode ($v.Get "klasse")}} selected{{end}}>{{.Kode}}</option>{{end}}</select></label>{{end}}
+  </div>
+  {{template "kryss" (dict "N" "fraveket" "E" "Generalforsamlingen har fraveket aksjeeiernes fortrinnsrett" "H" "§ 10-5. Påkrevd når andre enn aksjeeierne tegner i en kontantemisjon." "V" $v)}}
+  <p class="liten">Dato for innføring (under) er registreringen i Foretaksregisteret. De nye aksjene gir rettigheter fra da (§ 10-11).</p>
+  </fieldset>
+  <fieldset><legend>Forslag til forholdsmessig fordeling (§ 10-4)</legend><div class="linjeskjema">
+    <label>Antall nye aksjer <input name="totalt" value="{{$v.Get "totalt"}}" inputmode="numeric" class="tallfelt"></label>
+    <button type="submit" name="handling" value="forslag" formnovalidate class="sekundaer">Fyll inn tegningene</button>
+  </div></fieldset>
+  {{template "tegninger" (dict "D" $d "V" $v)}}
+{{end}}
+
+{{if eq $t "fondsemisjon"}}
+  <fieldset><legend>Fondsemisjon</legend><div class="rutenett">
+    {{template "felt" (dict "N" "beslutning" "E" "Generalforsamlingens beslutning" "T" "date" "P" true "V" $v)}}
+  </div>
+  {{template "radio" (dict "N" "metode" "V" $v "Valg" (valg "nye" "Nye aksjer i forhold til eksisterende (§ 10-23)" "palydende" "Forhøye pålydende"))}}
+  <div class="rutenett">
+    {{template "felt" (dict "N" "nye" "E" "Nye aksjer" "Im" "numeric" "Ph" "1" "V" $v)}}
+    {{template "felt" (dict "N" "per" "E" "… per eksisterende" "Im" "numeric" "Ph" "4" "V" $v "H" "Alle må få et helt antall")}}
+    {{template "felt" (dict "N" "ny_palydende" "E" "Ny pålydende (kr)" "Im" "decimal" "V" $v)}}
+  </div>
+  <p class="liten">Gjeldende pålydende er {{belop $d.Tilstand.Palydende}} kr. Programmet kontrollerer ikke at selskapet har fri egenkapital til fondsemisjonen (§ 10-20).</p>
+  </fieldset>
+{{end}}
+
+{{if or (eq $t "splitt") (eq $t "spleis")}}
+  <fieldset><legend>{{$d.Info.Navn}}</legend><div class="rutenett">
+    {{template "felt" (dict "N" "beslutning" "E" "Generalforsamlingens vedtektsendring" "T" "date" "P" true "V" $v)}}
+    {{template "felt" (dict "N" "faktor" "E" "Faktor" "P" true "Im" "numeric" "V" $v "H" (or (and (eq $t "splitt") "Hver aksje blir så mange aksjer") "Så mange aksjer blir én"))}}
+  </div>
+  <p class="liten">Gjeldende pålydende er {{belop $d.Tilstand.Palydende}} kr og antall aksjer {{tall $d.Tilstand.AntallAksjer}}.
+    {{if eq $t "spleis"}}Hver nye aksje må dannes av aksjer i følge med samme eier, klasse og pant. Juster beholdningene først om det ikke går opp.{{end}}</p>
+  {{template "beholdninger" $d.Oversikt}}
+  </fieldset>
+{{end}}
+
+{{if eq $t "nedsetting"}}
+  <fieldset><legend>Kapitalnedsetting</legend><div class="rutenett">
+    {{template "felt" (dict "N" "beslutning" "E" "Generalforsamlingens beslutning" "T" "date" "P" true "V" $v)}}
+    {{template "liste" (dict "N" "formal" "E" "Formål (§ 12-1)" "P" true "V" $v "Valg" (valg "" "Velg …" "dekning_tap" "Dekning av tap" "utdeling" "Utdeling til aksjeeierne" "sletting_egne_aksjer" "Sletting av egne aksjer" "fond" "Avsetning til fond"))}}
+  </div>
+  {{template "radio" (dict "N" "metode" "V" $v "Valg" (valg "aksjer" "Innløsning eller sletting av aksjer" "palydende" "Nedsetting av pålydende"))}}
+  <div class="rutenett">
+    {{template "felt" (dict "N" "aksjer" "E" "Aksjenumre" "Ph" "f.eks. 20001-25000" "V" $v)}}
+    {{template "felt" (dict "N" "ny_palydende" "E" "Ny pålydende (kr)" "Im" "decimal" "V" $v)}}
+    {{template "felt" (dict "N" "utdeling" "E" "Utdeling per aksje (kr)" "Im" "decimal" "V" $v)}}
+  </div>
+  {{template "kryss" (dict "N" "uten_kreditorvarsel" "E" "Vedtektsbestemt innløsning uten kreditorvarsel" "H" "§ 12-7 annet ledd" "V" $v)}}
+  <p class="liten">Ved utdeling, sletting av egne aksjer og avsetning til fond er innføringsdatoen ikrafttredelsen, som tidligst kan være seks uker etter kunngjøringen (§ 12-6). Aksjekapitalen kan ikke bli under 30 000 kr.</p>
+  {{template "beholdninger" $d.Oversikt}}
+  </fieldset>
+{{end}}
+
+{{if eq $t "pant"}}
+  {{if not $d.Vedtekter.TillaterPant}}<div class="beskjed feil">Vedtektene tillater ikke pantsettelse av aksjer (§ 4-8).</div>{{end}}
+  <fieldset><legend>Pantet</legend><div class="rutenett">
+    {{template "felt" (dict "N" "id" "E" "Pant-ID" "P" true "Ph" "f.eks. BANK-1" "V" $v)}}
+    {{template "velg" (dict "N" "eier" "E" "Pantsetter" "Valg" $d.Holdere "P" true "V" $v)}}
+    {{template "felt" (dict "N" "aksjer" "E" "Aksjenumre" "P" true "V" $v)}}
+    {{template "felt" (dict "N" "meldt" "E" "Meldt selskapet" "T" "date" "V" $v "H" "Pantet får rettsvern når selskapet får melding")}}
+  </div>{{template "beholdninger" $d.Oversikt}}</fieldset>
+  <fieldset><legend>Panthaver (§ 4-8 tredje ledd)</legend><div class="rutenett">
+    {{template "felt" (dict "N" "panthaver" "E" "Navn" "P" true "V" $v)}}
+    {{template "felt" (dict "N" "panthaver_orgnr" "E" "Organisasjonsnummer" "Im" "numeric" "V" $v)}}
+    {{template "felt" (dict "N" "panthaver_adresse" "E" "Adresse" "Bred" true "V" $v)}}
+  </div></fieldset>
+{{end}}
+
+{{if eq $t "pant_slettet"}}
+  <fieldset><legend>Pant</legend>
+  {{if $d.Pant}}<label class="felt bred"><span>Pant som slettes</span><select name="id" required><option value="">Velg …</option>{{range $d.Pant}}<option value="{{.ID}}"{{if eq .ID ($v.Get "id")}} selected{{end}}>{{.ID}} – {{.Panthaver.Navn}} – aksje {{.Aksjer}}</option>{{end}}</select></label>
+  {{else}}<p>Det er ingen innførte pant.</p>{{end}}
+  </fieldset>
+{{end}}
+
+{{if eq $t "fullmakt"}}
+  <fieldset><legend>Fullmakten</legend><div class="rutenett">
+    {{template "felt" (dict "N" "id" "E" "Fullmakt-ID" "P" true "Ph" "f.eks. EMISJON-2027" "V" $v)}}
+    {{template "liste" (dict "N" "ftype" "E" "Type" "V" $v "Valg" (valg "kapitalforhoyelse" "Kapitalforhøyelse (§ 10-14)" "egne_aksjer" "Erverv av egne aksjer (§ 9-4)"))}}
+    {{template "felt" (dict "N" "beslutning" "E" "Generalforsamlingens beslutning" "T" "date" "P" true "V" $v)}}
+    {{template "felt" (dict "N" "utloper" "E" "Gjelder til" "T" "date" "P" true "V" $v "H" "Høyst to år")}}
+    {{template "felt" (dict "N" "maks" "E" "Høyeste samlede pålydende (kr)" "P" true "Im" "decimal" "V" $v "H" "Kapitalforhøyelse: høyst halvparten av aksjekapitalen")}}
+    {{template "felt" (dict "N" "min_pris" "E" "Minste pris per aksje (kr)" "Im" "decimal" "V" $v "H" "Egne aksjer")}}
+    {{template "felt" (dict "N" "maks_pris" "E" "Høyeste pris per aksje (kr)" "Im" "decimal" "V" $v "H" "Egne aksjer")}}
+  </div>
+  {{template "kryss" (dict "N" "kan_fravike" "E" "Fortrinnsretten kan fravikes" "H" "§ 10-14 annet ledd nr. 3" "V" $v)}}
+  {{template "kryss" (dict "N" "tingsinnskudd" "E" "Omfatter innskudd i annet enn penger" "H" "§ 10-14 annet ledd nr. 4" "V" $v)}}
+  <p class="liten">Innføringsdatoen under er datoen fullmakten ble registrert i Foretaksregisteret. Den kan ikke brukes før det. Aksjekapitalen er nå {{belop $d.Tilstand.Aksjekapital}} kr.</p>
+  </fieldset>
+{{end}}
+
+{{if eq $t "klassebytte"}}
+  <fieldset><legend>Klassebytte</legend>
+  {{if not $d.Vedtekter.Klassebytte}}<div class="beskjed feil">Vedtektene åpner ikke for bytte mellom klasser (§ 4-1 annet ledd).</div>{{end}}
+  <div class="rutenett">
+    {{template "felt" (dict "N" "aksjer" "E" "Aksjenumre" "P" true "V" $v)}}
+    <label class="felt"><span>Til klasse</span><select name="til_klasse" required>{{range $d.Vedtekter.Aksjeklasser}}<option value="{{.Kode}}"{{if eq .Kode ($v.Get "til_klasse")}} selected{{end}}>{{.Kode}}{{with .Beskrivelse}} – {{.}}{{end}}</option>{{end}}</select></label>
+  </div>{{template "beholdninger" $d.Oversikt}}</fieldset>
+{{end}}
+
+{{if eq $t "vedtektsendring"}}
+  <fieldset><legend>Beslutningen</legend><div class="rutenett">
+    {{template "felt" (dict "N" "beslutning" "E" "Generalforsamlingens beslutning" "T" "date" "P" true "V" $v "H" "Krever to tredeler av stemmene og kapitalen (§ 5-18)")}}
+    {{template "felt" (dict "N" "klasse_for_eksisterende" "E" "Klasse for eksisterende aksjer" "V" $v "H" "Bare når aksjeklasser innføres")}}
+  </div></fieldset>
+  {{template "vedtekter" (dict "V" $v)}}
+{{end}}
+
+{{if eq $t "renummerering"}}
+  <p>Alle aksjer får fortløpende numre fra 1 i dagens rekkefølge. Hull etter innløste aksjer forsvinner. Pant følger aksjene.</p>
+  {{template "beholdninger" $d.Oversikt}}
+{{end}}
+
+{{if eq $t "anmerkning"}}
+  <fieldset><legend>Anmerkning</legend><div class="rutenett">
+    <label class="felt bred"><span>Tekst</span><textarea name="tekst" rows="3" required>{{$v.Get "tekst"}}</textarea></label>
+    {{template "felt" (dict "N" "aksjer" "E" "Aksjenumre" "V" $v)}}
+    {{template "felt" (dict "N" "erverver" "E" "Erververens navn og adresse" "V" $v "H" "Så vidt mulig (§ 4-7 annet ledd)")}}
+  </div></fieldset>
+{{end}}
+
+  <fieldset class="innforing"><legend>Innføring</legend><div class="rutenett">
+    {{template "felt" (dict "N" "dato" "E" (or (and (eq $t "emisjon") "Registrert i Foretaksregisteret") (and (eq $t "fullmakt") "Registrert i Foretaksregisteret") (and (eq $t "nedsetting") "Ikrafttredelse") "Innføringsdato") "T" "date" "P" true "V" $v "H" "Kan ikke være før siste innføring")}}
+    {{template "felt" (dict "N" "merknad" "E" "Merknad" "Bred" true "V" $v)}}
+  </div></fieldset>
+
+  <p class="handlinger"><button type="submit">Kontroller og før inn</button> <a href="/ny">Avbryt</a></p>
+</form>
+{{end}}

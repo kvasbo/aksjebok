@@ -47,6 +47,33 @@ eller miljøvariabelen `AKSJEBOK_FIL`. `aksjebok hjelp` lister alle kommandoer, 
 Se `eksempel/aksjebok.json` for en komplett bok med stiftelse, fondsemisjon, splitt, pant,
 overdragelse, emisjon og erverv av egne aksjer.
 
+## Webgrensesnitt
+
+```sh
+aksjebok web                         # http://127.0.0.1:8080
+aksjebok -f selskap.json web --adresse 127.0.0.1:9000
+```
+
+Åpne adressen i nettleseren. Finnes ikke filen, får du opprette boken der. Alt kommandolinjen
+kan, kan gjøres i nettleseren: aksjeeiere, alle transaksjonstypene som skjema (med forslag til
+forholdsmessig fordeling ved emisjon), JSON-transaksjoner, historikk med angre, melding etter
+§ 4-10, kontroll, import og eksport. Hver innføring går gjennom de samme kontrollene som på
+kommandolinjen; avvises den, står feilen og hjemmelen over skjemaet, og ingenting er lagret.
+
+Siden er ren HTML og CSS uten JavaScript, og alle filene er bygget inn i programmet.
+Oversikten og meldingene kan skrives ut direkte fra nettleseren.
+
+Sikkerhet:
+
+- Standard er å lytte bare på 127.0.0.1. Da godtas bare forespørsler til `localhost` eller
+  en loopback-adresse (vern mot DNS-rebinding).
+- Skal den lytte på et nettverksgrensesnitt, må miljøvariabelen `AKSJEBOK_PASSORD` være satt.
+  Da kreves passordet (HTTP basic auth, vilkårlig brukernavn). Basic auth sender passordet
+  i klartekst, så legg den bak HTTPS, for eksempel en omvendt proxy, om den skal nås
+  utenfra maskinen.
+- Endringer fra andre nettsteder (CSRF) avvises via `Sec-Fetch-Site`- og `Origin`-hodene.
+- Én forespørsel om gangen skriver til filen, og lagring skjer atomisk.
+
 ## Føre transaksjoner
 
 Transaksjoner føres enten med kommandoene under eller fra JSON med `aksjebok tx fil.json`.
@@ -93,6 +120,7 @@ Erververen må stå i aksjeeierregisteret før overdragelsen føres (`aksjeeier 
 | `valider` | Kontroll mot loven (avslutter med feilkode ved feil) | `--dato --json` |
 | `eksport` | Hele boken som JSON | `-o fil --oversikt --per --offentlig` |
 | `import FIL` | Les, kontroller og ta i bruk en bok | `--erstatt` |
+| `web` | Webgrensesnitt | `--adresse` (standard 127.0.0.1:8080), miljøvariabel `AKSJEBOK_PASSORD` |
 
 Alle transaksjonskommandoer tar `--dato` (dagen for innføringen, standard i dag) og `--merknad`.
 Beløp kan skrives med komma eller punktum og mellomrom som tusenskille. Datoer skrives

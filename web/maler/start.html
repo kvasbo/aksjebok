@@ -1,0 +1,16 @@
+{{define "innhold"}}
+<h1>Kom i gang</h1>
+<ol class="steg">
+  <li>
+    <h2>Legg inn aksjeeierne</h2>
+    <p>Registeret har {{len .Bok.Aksjeeiere}} aksjeeier(e). Aksjeeierboken skal ha navn, fødselsdato eller organisasjonsnummer, adresse og digital adresse (aksjeloven § 4-5).</p>
+    <p><a class="knapp sekundaer" href="/aksjeeiere/ny">Ny aksjeeier</a> <a href="/aksjeeiere">Se registeret</a></p>
+  </li>
+  <li>
+    <h2>Før stiftelsen</h2>
+    <p>Pålydende, vedtektenes regler om samtykke, forkjøpsrett og pant, og hvem som tegnet hvor mange aksjer.</p>
+    <p><a class="knapp" href="/ny/stiftelse">Før stiftelsen</a></p>
+  </li>
+</ol>
+<p class="dempet">Har du en aksjebok i JSON fra før? <a href="/import">Importer den</a>.</p>
+{{end}}

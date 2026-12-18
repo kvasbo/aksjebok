@@ -1,0 +1,17 @@
+{{define "innhold"}}
+<div class="tittelrad">
+  <h1>Kontroll mot aksjeloven</h1>
+  <form method="get" class="linjeskjema">
+    <label>Kontrolldato <input type="date" name="dato" value="{{iso .Data.Dato}}"></label>
+    <button type="submit">Kontroller</button>
+  </form>
+</div>
+{{with .Data.Funn}}
+<ul class="funnliste stor">
+  {{range .}}<li class="funn {{alvor .Alvor}}"><strong>{{.Alvor}}</strong>{{if .Transaksjon}} · transaksjon {{.Transaksjon}}{{end}}{{if .Hjemmel}} · asl. {{.Hjemmel}}{{end}}<br>{{.Melding}}</li>{{end}}
+</ul>
+{{else}}
+<p class="beskjed ok">Ingen avvik funnet.</p>
+{{end}}
+<p class="dempet">Programmet kontrollerer ikke fri egenkapital (§ 8-1), flertallskrav i generalforsamlingen, kunngjøringer eller registreringer i Foretaksregisteret. Datoene du har ført inn, legges til grunn.</p>
+{{end}}

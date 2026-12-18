@@ -1,0 +1,79 @@
+{{define "innhold"}}{{$o := .Data.O}}
+<div class="tittelrad">
+  <h1>Aksjeeierbok <span class="dempet">per {{dato $o.Per}}</span></h1>
+  <form method="get" action="/" class="linjeskjema">
+    <label>Per dato <input type="date" name="per" value="{{.Data.Per}}"></label>
+    <label class="kryss"><input type="checkbox" name="offentlig" value="1" {{if .Data.Offentlig}}checked{{end}}> Offentlig utskrift (§ 4-6)</label>
+    <button type="submit">Vis</button>
+    {{if .Data.Per}}<a href="/">I dag</a>{{end}}
+  </form>
+</div>
+
+<section class="nokkeltall">
+  <div><span>Aksjekapital</span><strong>{{belop $o.Aksjekapital}} kr</strong></div>
+  <div><span>Pålydende</span><strong>{{belop $o.Palydende}} kr</strong></div>
+  <div><span>Antall aksjer</span><strong>{{tall $o.AntallAksjer}}</strong></div>
+  <div><span>Aksjeeiere</span><strong>{{len $o.Aksjeeiere}}</strong></div>
+  {{if $o.EgneAksjer}}<div><span>Egne aksjer</span><strong>{{tall $o.EgneAksjer}}</strong></div>{{end}}
+</section>
+
+<p class="vedtekter">
+  Vedtekter:
+  {{if $o.Vedtekter.KreverSamtykke}}erverv krever samtykke{{else}}ikke samtykkekrav{{end}} ·
+  {{if $o.Vedtekter.HarForkjopsrett}}forkjøpsrett{{else}}ingen forkjøpsrett{{end}} ·
+  {{if $o.Vedtekter.TillaterPant}}pant tillatt{{else}}pant forbudt{{end}}
+  {{range $o.Aksjeklasser}} · klasse {{.Kode}}{{with .Beskrivelse}} ({{.}}){{end}}{{if .UtenStemmerett}}, uten stemmerett{{end}}{{end}}
+  · <a href="/ny/vedtektsendring">Endre</a>
+</p>
+
+<table class="tabell">
+  <thead><tr>
+    <th>Aksjeeier</th><th>Identitet</th><th>Adresse</th><th class="tall">Antall</th><th class="tall">Andel</th><th class="tall">Stemmer</th><th>Aksjenumre</th>
+  </tr></thead>
+  <tbody>
+  {{range $o.Aksjeeiere}}{{$a := .Aksjeeier}}
+  <tr>
+    <td>{{if eq $a.ID "selskapet"}}{{$a.Navn}}{{else}}<a href="/aksjeeiere/{{$a.ID}}">{{$a.Navn}}</a>{{end}}</td>
+    <td>{{index $.Data.Ident $a.ID}}</td>
+    <td class="liten">{{$a.Adresse}}{{with $a.DigitalAdresse}}<br>{{.}}{{end}}</td>
+    <td class="tall">{{tall .Antall}}</td>
+    <td class="tall">{{prosent .Andel}}</td>
+    <td class="tall">{{prosent .Stemmer}}</td>
+    <td class="poster">
+      {{range .Poster}}<div><span class="nr">{{.Aksjer}}</span>
+        <span class="dempet">{{tall .Antall}} stk{{with .Klasse}} · klasse {{.}}{{end}} · innført {{dato .Innfort}}</span>
+        {{range .Pant}}<span class="merke-pant">pant {{.}}</span>{{end}}</div>{{end}}
+    </td>
+  </tr>
+  {{end}}
+  </tbody>
+</table>
+
+{{if $o.Pant}}
+<h2>Pant (§ 4-8)</h2>
+<table class="tabell">
+  <thead><tr><th>ID</th><th>Pantsetter</th><th>Aksjenumre</th><th>Panthaver</th><th>Innført</th></tr></thead>
+  <tbody>{{range $o.Pant}}<tr><td>{{.ID}}</td><td>{{eiernavn $.Bok .Eier}}</td><td class="nr">{{.Aksjer}}</td>
+    <td>{{.Panthaver.Navn}}{{with .Panthaver.Orgnr}}, org.nr. {{.}}{{end}}{{with .Panthaver.Adresse}}<br><span class="liten">{{.}}</span>{{end}}</td><td>{{dato .Innfort}}</td></tr>{{end}}</tbody>
+</table>
+{{end}}
+
+{{if $o.Fullmakter}}
+<h2>Fullmakter</h2>
+<table class="tabell">
+  <thead><tr><th>ID</th><th>Type</th><th>Registrert</th><th>Utløper</th><th class="tall">Brukt</th><th class="tall">Ramme</th></tr></thead>
+  <tbody>{{range $o.Fullmakter}}<tr><td>{{.ID}}</td><td>{{if eq .Type "egne_aksjer"}}Erverv av egne aksjer{{else}}Kapitalforhøyelse{{end}}</td>
+    <td>{{dato .Registrert}}</td><td>{{dato .Utloper}}</td><td class="tall">{{belop .Brukt}} kr</td><td class="tall">{{belop .Maks}} kr</td></tr>{{end}}</tbody>
+</table>
+{{end}}
+
+{{if $o.Anmerkninger}}
+<h2>Anmerkninger (§ 4-7 annet ledd)</h2>
+<ul class="anmerkninger">{{range $o.Anmerkninger}}<li><strong>{{dato .Dato}}</strong> {{.Tekst}}{{with .Aksjer}} (aksje {{.}}){{end}}{{with .Erverver}} – erverver: {{.}}{{end}}</li>{{end}}</ul>
+{{end}}
+
+<p class="handlinger">
+  <a class="knapp" href="/ny">Ny transaksjon</a>
+  <a href="/eksport/oversikt?per={{.Data.Per}}{{if .Data.Offentlig}}&amp;offentlig=1{{end}}">Last ned som JSON</a>
+</p>
+{{end}}
