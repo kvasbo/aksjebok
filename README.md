@@ -1,17 +1,39 @@
 # aksjebok
 
-Aksjeeierbok for norske aksjeselskaper (AS), skrevet i Go uten eksterne avhengigheter.
-Programmet fører aksjeeierlisten, alle transaksjoner (overdragelser, emisjoner, fondsemisjoner,
-splitt/spleis, kapitalnedsetting, pant, egne aksjer) og kontrollerer hver innføring mot
-aksjeloven. Alt lagres i én JSON-fil som kan eksporteres og importeres.
+Aksjeeierbok for norske aksjeselskaper (AS). Et lite program i Go, uten eksterne avhengigheter,
+som fører aksjeeierlisten og alle transaksjoner og kontrollerer hver innføring mot aksjeloven.
+Det brukes fra kommandolinjen eller i nettleseren, og hele boken lagres i én JSON-fil.
 
-Reglene er hentet fra aksjeloven (lov 13. juni 1997 nr. 44) slik den står i Lovdata per
-17.12.2026. Ingen vedtatte, ikke ikraftsatte endringer berører aksjeeierboken. Programmet er
-ikke juridisk rådgivning.
+*In English: a share register (aksjeeierbok) for Norwegian private limited companies, as
+required by the Norwegian Companies Act (aksjeloven). Command line and local web interface,
+JSON storage, PDF/CSV output. The program and its documentation are in Norwegian.*
 
-## Bygg
+> **Ikke juridisk rådgivning.** Programmet er et hjelpemiddel. Reglene er tolket fra aksjeloven
+> (lov 13. juni 1997 nr. 44) slik den sto i Lovdata 17. desember 2026. Det er ditt ansvar at
+> aksjeeierboken er riktig og at vedtak, frister og meldinger er i orden. Se
+> [Det programmet ikke kontrollerer](#det-programmet-ikke-kontrollerer).
 
-Fra en klone av repoet:
+## Hva det gjør
+
+* Fører aksjeeierregisteret: personer, selskaper og sameier med de opplysningene § 4-5 krever.
+* Fører stiftelse, overdragelser, emisjoner, fondsemisjoner, splitt og spleis,
+  kapitalnedsetting, pant, styrefullmakter, egne aksjer, klassebytte og vedtektsendringer.
+* Kontrollerer hver transaksjon mot aksjeloven og avviser den, med henvisning til paragrafen,
+  om en regel brytes.
+* Viser aksjeeierboken per en hvilken som helst dato, med historikk tilbake til stiftelsen.
+* Lager meldingen til aksjeeieren etter § 4-10.
+* Eksporterer til JSON, PDF og CSV, og importerer fra JSON og fra Orgbrain (.xlsx).
+* Har et webgrensesnitt som kjører lokalt, uten JavaScript og uten skytjenester.
+
+## Installere
+
+Krever Go 1.24 eller nyere.
+
+```sh
+go install github.com/kvasbo/aksjebok/cmd/aksjebok@latest
+```
+
+Eller fra en klone av repoet:
 
 ```sh
 ./bygg.sh             # gofmt, vet, tester og bygg til ./aksjebok
@@ -20,10 +42,8 @@ Fra en klone av repoet:
 ```
 
 `web.sh` bruker `data/aksjebok.json` (eller `$AKSJEBOK_FIL`), eller filen du gir som argument.
-Porten er 8080, eller `PORT=9000 ./web.sh`. Mappen `data/` er utelatt fra git, så aksjeboken
-med personopplysninger ikke havner i repoet.
-
-Uten klone: `go install github.com/kvasbo/aksjebok/cmd/aksjebok@latest`.
+Porten er 8080, eller `PORT=9000 ./web.sh`. Mappen `data/` er utelatt fra git, så en ekte
+aksjeeierbok med personopplysninger ikke havner i repoet ved et uhell.
 
 ## Kom i gang
 
@@ -32,6 +52,8 @@ aksjebok init --navn "Eksempel AS" --orgnr 999999999
 
 aksjebok aksjeeier legg-til --id ola --navn "Ola Nordmann" --fodselsdato 1980-05-17 \
   --adresse "Storgata 1, 0155 Oslo" --digital-adresse ola@example.no
+aksjebok aksjeeier legg-til --id kari --navn "Kari Nordmann" --fodselsdato 1982-03-01 \
+  --adresse "Storgata 1, 0155 Oslo" --digital-adresse kari@example.no
 aksjebok aksjeeier legg-til --id holding --type selskap --navn "Åsen Holding AS" \
   --orgnr 988777668 --adresse "Kaia 2, 5003 Bergen" --digital-adresse post@holding.example
 
@@ -51,8 +73,8 @@ Filen er `aksjebok.json` i gjeldende mappe, eller den du oppgir med `-f fil.json
 eller miljøvariabelen `AKSJEBOK_FIL`. `aksjebok hjelp` lister alle kommandoer, og
 `aksjebok <kommando> -h` viser flaggene.
 
-Se `eksempel/aksjebok.json` for en komplett bok med stiftelse, fondsemisjon, splitt, pant,
-overdragelse, emisjon og erverv av egne aksjer.
+`eksempel/aksjebok.json` er en komplett bok med stiftelse, fondsemisjon, splitt, pant,
+overdragelse, emisjon og erverv av egne aksjer. Alle navn og numre i eksemplene er oppdiktet.
 
 ## Webgrensesnitt
 
@@ -101,7 +123,7 @@ Fritar vedtektene fra samtykke eller forkjøpsrett, angi det ved stiftelsen
 Erververen må stå i aksjeeierregisteret før overdragelsen føres (`aksjeeier legg-til`).
 `aksjebok angre --ja` fjerner siste transaksjon om noe er ført feil.
 
-### PDF og CSV
+## PDF og CSV
 
 Aksjeeierboken kan lastes ned som PDF (A4 liggende, med pant, fullmakter og anmerkninger) og som
 CSV, per en hvilken som helst dato og eventuelt uten e-postadresser (§ 4-6). Historikken kan tas
@@ -119,11 +141,13 @@ aksjebok melding ola --pdf melding-ola.pdf
 I webgrensesnittet ligger knappene nederst på oversikten (de følger valgt dato og «offentlig»),
 under «Import og eksport», på historikksiden og på meldingssiden.
 
-### Import fra Orgbrain
+## Import fra Orgbrain
 
-Eksporter hendelsene fra Orgbrain som `.xlsx`, gjerne sammen med eierlisten, øyeblikksbildet og
-cap table fra samme eksport, og les dem inn med `import-orgbrain`. På webgrensesnittet finnes det
-samme under «Import og eksport».
+Har du aksjeeierboken i [Orgbrain](https://orgbrain.no), kan du flytte den hit. Eksporter
+hendelsene som `.xlsx`, gjerne sammen med eierlisten, øyeblikksbildet og cap table fra samme
+eksport, og les dem inn med `import-orgbrain`. Webgrensesnittet har det samme under
+«Import og eksport». Aksjebok har ingen tilknytning til Orgbrain; importen bygger på
+filformatet slik det så ut i desember 2026.
 
 ```sh
 aksjebok -f selskap.json import-orgbrain hendelser.xlsx eiere.xlsx øyeblikksbilde.xlsx cap-table.xlsx \
@@ -298,3 +322,35 @@ innføring eller endring (§ 4-10).
   grunnlaget.
 * Allmennaksjeselskaper og aksjer registrert i verdipapirsentral, som har aksjeeierregister i
   Euronext VPS i stedet for aksjeeierbok.
+
+## Personvern
+
+Aksjeeierboken inneholder personopplysninger. Programmet sender ingenting noe sted: filen ligger
+der du lagrer den, og webgrensesnittet lytter bare lokalt med mindre du ber om noe annet. Fødsels-
+nummer lagres aldri, bare fødselsdato, som er det § 4-5 krever. Legg ikke en ekte aksjeeierbok i
+et offentlig repo; `data/` er utelatt fra git for dette formålet.
+
+## Utvikling
+
+```sh
+go test ./...
+./bygg.sh
+```
+
+Koden er delt i pakker:
+
+| Pakke | Innhold |
+|---|---|
+| `bok` | Datamodellen, avspilling av transaksjoner, reglene og tekstutskriftene |
+| `orgbrain` | Lesing av .xlsx og import fra Orgbrain |
+| `pdf` | En liten PDF-skriver (Helvetica, A4) |
+| `utskrift` | Aksjeeierbok og melding som PDF, aksjeeierbok og historikk som CSV |
+| `web` | Webgrensesnittet (net/http og html/template) |
+| `cmd/aksjebok` | Kommandolinjen |
+
+Feil, mangler og feiltolkninger av loven tas gjerne imot som issues. Pull requests er velkomne;
+legg ved tester, og hold programmet fritt for eksterne avhengigheter.
+
+## Lisens
+
+MIT. Se [LICENSE](LICENSE).
