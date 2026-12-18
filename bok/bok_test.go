@@ -187,6 +187,28 @@ func TestOverdragelseSamtykkeOgForkjopsrett(t *testing.T) {
 	}
 }
 
+func TestForkjopsrettEneeier(t *testing.T) {
+	// Eier avhenderen alle aksjene, har ingen andre forkjøpsrett (§ 4-19).
+	b := Ny("Testselskap AS", "999999999")
+	for _, a := range []Aksjeeier{
+		{ID: "ola", Type: TypePerson, Navn: "Ola", Fodselsdato: d("1980-01-01")},
+		{ID: "kari", Type: TypePerson, Navn: "Kari", Fodselsdato: d("1982-02-02")},
+		{ID: "per", Type: TypePerson, Navn: "Per", Fodselsdato: d("1990-03-03")},
+	} {
+		if err := b.LeggTilAksjeeier(a); err != nil {
+			t.Fatal(err)
+		}
+	}
+	mustLeggTil(t, b, Transaksjon{Type: TStiftelse, Dato: d("2025-01-10"), Stiftelse: &Stiftelse{
+		Palydende: Kroner(1), Tegninger: []Tegning{{Aksjeeier: "ola", Antall: 30000}}}})
+	samtykke := &Samtykke{Status: SamtykkeGitt, Dato: d("2025-02-01")}
+	mustLeggTil(t, b, Transaksjon{Type: TOverdragelse, Dato: d("2025-02-01"), Overdragelse: &Overdragelse{
+		Fra: "ola", Til: "kari", Aksjer: nr("1-100"), Samtykke: samtykke}})
+	// Nå er Kari aksjeeier og har forkjøpsrett ved neste salg.
+	forventFeil(t, b, Transaksjon{Type: TOverdragelse, Dato: d("2025-02-02"), Overdragelse: &Overdragelse{
+		Fra: "ola", Til: "per", Aksjer: nr("101-200"), Samtykke: samtykke}}, "§ 4-19")
+}
+
 func TestOverdragelseFeilEier(t *testing.T) {
 	b := grunnbok(t, fri())
 	forventFeil(t, b, Transaksjon{Type: TOverdragelse, Dato: d("2025-02-01"), Overdragelse: &Overdragelse{

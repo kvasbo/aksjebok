@@ -13,6 +13,7 @@ import (
 	"strings"
 
 	"github.com/kvasbo/aksjebok/bok"
+	"github.com/kvasbo/aksjebok/hendelser"
 )
 
 const bruk = `aksjebok – aksjeeierbok for aksjeselskaper (aksjeloven kap. 4 II)
@@ -51,7 +52,10 @@ Utskrift og kontroll
 
 Import og eksport
   eksport        Skriv boken som JSON (-o fil, --oversikt for utregnet beholdning)
-  import FIL     Les og kontroller en JSON-bok og gjør den til gjeldende (--erstatt)
+  import FIL     Les og kontroller en JSON-bok og gjør den til gjeldende (--erstatt).
+                 En .xlsx-fil leses som hendelseslogg fra et annet system
+                 (--navn --orgnr --palydende --samtykke --forkjopsrett
+                 --uten-samtykke --uten-forkjopsrett --uten-pant)
 
 Nettleser
   web            Start webgrensesnittet (--adresse, standard 127.0.0.1:8080).
@@ -978,20 +982,55 @@ func (k *kontekst) importer(args []string) error {
 	fs := nyeFlagg("import", false)
 	erstatt := fs.Bool("erstatt", false, "overskriv eksisterende aksjebokfil")
 	if len(args) == 0 {
-		return errors.New("bruk: aksjebok import FIL.json [--erstatt]")
+		return errors.New("bruk: aksjebok import FIL.json|FIL.xlsx [--erstatt] (se README for regnearkvalgene)")
 	}
 	kilde := args[0]
+	regneark := strings.HasSuffix(strings.ToLower(kilde), ".xlsx")
+	hv := hendelser.Valg{}
+	var utenSamtykke, utenForkjop, utenPant bool
+	fs.StringVar(&hv.Navn, "navn", "", "regneark: selskapets foretaksnavn")
+	fs.StringVar(&hv.Orgnr, "orgnr", "", "regneark: selskapets organisasjonsnummer")
+	fs.Var(belopFlagg{&hv.Palydende}, "palydende", "regneark: pålydende per aksje (standard: prisen i stiftelsen)")
+	fs.BoolVar(&utenSamtykke, "uten-samtykke", false, "regneark: vedtektene krever ikke samtykke ved erverv")
+	fs.BoolVar(&utenForkjop, "uten-forkjopsrett", false, "regneark: vedtektene har ikke forkjøpsrett")
+	fs.BoolVar(&utenPant, "uten-pant", false, "regneark: vedtektene forbyr pantsettelse")
+	fs.StringVar(&hv.Samtykke, "samtykke", "", "regneark: status for samtykke på hver overdragelse (gitt)")
+	fs.StringVar(&hv.Forkjopsrett, "forkjopsrett", "", "regneark: status for forkjøpsrett på hver overdragelse (frafalt, utlopt, unntatt)")
 	if err := fs.Parse(args[1:]); err != nil {
 		return err
 	}
-	r, err := apne(kilde)
-	if err != nil {
-		return err
-	}
-	defer r.Close()
-	b, err := bok.Les(r)
-	if err != nil {
-		return fmt.Errorf("importen er avvist: %w", err)
+	var b *bok.Aksjebok
+	if regneark {
+		if hv.Navn == "" {
+			return errors.New("oppgi selskapets navn med --navn (regnearket har det ikke)")
+		}
+		hv.Vedtekter = bok.Vedtekter{SamtykkeKreves: bok.Bool(!utenSamtykke), Forkjopsrett: bok.Bool(!utenForkjop), PantTillatt: bok.Bool(!utenPant)}
+		f, err := os.Open(kilde)
+		if err != nil {
+			return err
+		}
+		defer f.Close()
+		info, err := f.Stat()
+		if err != nil {
+			return err
+		}
+		res, err := hendelser.Les(f, info.Size(), hv)
+		if err != nil {
+			return fmt.Errorf("innlesingen er avvist: %w", err)
+		}
+		b = res.Bok
+		for _, m := range res.Merknader {
+			fmt.Fprintln(k.ut, "Merk:", m)
+		}
+	} else {
+		r, err := apne(kilde)
+		if err != nil {
+			return err
+		}
+		defer r.Close()
+		if b, err = bok.Les(r); err != nil {
+			return fmt.Errorf("importen er avvist: %w", err)
+		}
 	}
 	if _, err := os.Stat(k.fil); err == nil && !*erstatt {
 		return fmt.Errorf("%s finnes allerede; bruk --erstatt for å overskrive", k.fil)

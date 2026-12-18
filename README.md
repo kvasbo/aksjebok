@@ -94,6 +94,34 @@ Fritar vedtektene fra samtykke eller forkjøpsrett, angi det ved stiftelsen
 Erververen må stå i aksjeeierregisteret før overdragelsen føres (`aksjeeier legg-til`).
 `aksjebok angre --ja` fjerner siste transaksjon om noe er ført feil.
 
+### Innlesing fra regneark (hendelseslogg)
+
+Eksporterer du hendelsene fra et annet aksjeboksystem som `.xlsx` (kolonnene Type, Dato,
+Hendelsesreferanse, Aksjeklasse, Antall, Pris, Aksjenummer og kjøper- og selgerfelt), kan
+`import` bygge boken av dem:
+
+```sh
+aksjebok -f selskap.json import hendelser.xlsx --navn "Selskap AS" --orgnr 999999999 \
+  --samtykke gitt --forkjopsrett frafalt
+```
+
+* Første hendelse må være stiftelsen. Støttede typer er foreløpig Stiftelse og Kjøp/salg;
+  andre typer avvises med radnummer.
+* Hver hendelse føres som en transaksjon og kontrolleres som vanlig. Bryter én en regel,
+  lagres ingenting.
+* Tidsstemplene regnes om til norsk dato. Mangler aksjenumre, overdras selgerens laveste numre.
+* Investorid på ni sifre med gyldig kontrollsiffer blir organisasjonsnummer. Et fødselsnummer
+  blir til fødselsdato; selve fødselsnummeret lagres ikke. Seks sifre tolkes som fødselsdato
+  (DDMMÅÅ). Kontaktperson, telefon, konto-/VPS-nummer og LEI tas ikke med.
+* Regnearket sier ikke noe om vedtektene, pålydende, samtykke eller forkjøpsrett:
+  * Vedtektene får lovens standard (samtykke og forkjøpsrett). Bruk `--uten-samtykke`,
+    `--uten-forkjopsrett` og `--uten-pant` om vedtektene sier noe annet.
+  * Pålydende settes lik prisen i stiftelsen med mindre du gir `--palydende`.
+  * Krever vedtektene samtykke eller har forkjøpsrett, må du oppgi hvilken status som skal føres
+    på overdragelsene (`--samtykke gitt`, `--forkjopsrett frafalt`). Ellers avvises
+    innlesingen. Overdragelser der statusen er satt slik, får en merknad om det.
+    Forkjøpsrett føres ikke når selgeren eier alle aksjene, for da har ingen andre den.
+
 ## Kommandoer
 
 | Kommando | Hva | Viktigste flagg |
@@ -119,7 +147,7 @@ Erververen må stå i aksjeeierregisteret før overdragelsen føres (`aksjeeier 
 | `melding ID` | Melding etter § 4-10 | `--per --dato` |
 | `valider` | Kontroll mot loven (avslutter med feilkode ved feil) | `--dato --json` |
 | `eksport` | Hele boken som JSON | `-o fil --oversikt --per --offentlig` |
-| `import FIL` | Les, kontroller og ta i bruk en bok | `--erstatt` |
+| `import FIL` | Les, kontroller og ta i bruk en bok (JSON, eller hendelseslogg som .xlsx) | `--erstatt`; for .xlsx også `--navn --orgnr --palydende --samtykke --forkjopsrett --uten-samtykke --uten-forkjopsrett --uten-pant` |
 | `web` | Webgrensesnitt | `--adresse` (standard 127.0.0.1:8080), miljøvariabel `AKSJEBOK_PASSORD` |
 
 Alle transaksjonskommandoer tar `--dato` (dagen for innføringen, standard i dag) og `--merknad`.

@@ -162,6 +162,16 @@ func (s *Tilstand) Beholdning(eier, klasse string) int64 {
 	return n
 }
 
+// AndreAksjeeiere sier om noen andre enn eier og selskapet selv har aksjer.
+func (s *Tilstand) AndreAksjeeiere(eier string) bool {
+	for _, p := range s.poster {
+		if p.Eier != eier && p.Eier != SelskapetID && p.Antall() > 0 {
+			return true
+		}
+	}
+	return false
+}
+
 // EgneAksjer er selskapets beholdning av egne aksjer.
 func (s *Tilstand) EgneAksjer() int64 { return s.Beholdning(SelskapetID, "") }
 
@@ -597,6 +607,14 @@ func (s *Tilstand) sjekkSamtykke(t *Transaksjon, o *Overdragelse, meldt Dato) er
 
 func (s *Tilstand) sjekkForkjopsrett(t *Transaksjon, o *Overdragelse, meldt Dato) error {
 	if !s.Vedtekter.HarForkjopsrett() {
+		return nil
+	}
+	if !s.AndreAksjeeiere(o.Fra) {
+		// Forkjøpsretten tilkommer de andre aksjeeierne (§ 4-19). Eier
+		// avhenderen alle aksjene (utenom selskapets egne), har ingen den.
+		if o.Forkjopsrett != nil && o.Forkjopsrett.Status == ForkjopUtovd {
+			s.funn(Advarsel, "§ 4-19", "ingen andre aksjeeiere har forkjøpsrett; kontroller statusen")
+		}
 		return nil
 	}
 	if o.Forkjopsrett == nil {
