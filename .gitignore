@@ -1,3 +1,5 @@
 /aksjebok
 *.test
+/import
+.DS_Store
 /data/
